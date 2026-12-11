@@ -88,6 +88,7 @@ class ReportController extends Controller
     {
         $s = (string) $v;
 
-        return preg_match('/^[=+\-@\t\r]/', $s) ? "'".$s : $s;
+        // Also catches formulas hidden behind leading spaces or line breaks (F-9).
+        return preg_match('/^\s*[=+\-@]|^[\t\r\n]/', $s) ? "'".$s : $s;
     }
 }

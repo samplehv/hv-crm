@@ -54,9 +54,17 @@ class WorkflowTest extends TestCase
 
     public function test_quote_within_limits_is_approved_automatically(): void
     {
+        // Costed by the manager (margin 16.7%), 5% discount: inside every limit.
+        $q = $this->quoteFor($this->projA, $this->mgrDelhi, [['description' => 'Cassette unit', 'qty' => 2, 'rate' => 60000, 'cost' => 50000]], 5);
+        $this->as($this->mgrDelhi)->post(route('quotes.submit', $q))->assertRedirect();
+        $this->assertSame('approved', $q->fresh()->status);
+    }
+
+    public function test_uncosted_quote_goes_to_director(): void
+    {
         $q = $this->quoteFor($this->projA, $this->engA, [['description' => 'Cassette unit', 'qty' => 2, 'rate' => 60000]], 5);
         $this->as($this->engA)->post(route('quotes.submit', $q))->assertRedirect();
-        $this->assertSame('approved', $q->fresh()->status);
+        $this->assertSame('pending', $q->fresh()->status);
     }
 
     public function test_big_discount_goes_to_director_and_creator_cannot_approve(): void
@@ -108,7 +116,7 @@ class WorkflowTest extends TestCase
     public function test_all_main_pages_render_for_each_role(): void
     {
         $pages = [route('dashboard'), route('projects.index'), route('projects.index', ['layout' => 'board']), route('projects.show', $this->projA), route('projects.create'),
-            route('clients.index'), route('contacts.index'), route('tasks.index'), route('approvals'), route('guarantees.index'), route('search', ['q' => 'Pro'])];
+            route('clients.index'), route('contacts.index'), route('tasks.index'), route('approvals'), route('guarantees.index'), route('search')];
         foreach ([$this->admin, $this->director, $this->mgrDelhi, $this->engA] as $u) {
             foreach ($pages as $url) {
                 $this->as($u)->get($url)->assertOk();

@@ -42,7 +42,7 @@
     </div>
 
     @foreach ($quotes->where('status', 'pending') as $q)
-        <div class="banner mt"><span>Waiting for director approval since {{ $q->submitted_at?->format('d M') }} · {{ $q->label() }} · {{ implode('; ', $q->approvalReasons()) }}</span><a class="btn sm push" href="{{ route('quotes.show', $q) }}">Open {{ $q->label() }}</a></div>
+        <div class="banner mt"><span>Waiting for director approval since {{ $q->submitted_at?->format('d M') }} · {{ $q->label() }} · {{ implode('; ', $q->approvalReasons(auth()->user()->hasPerm('quotes.margin'))) }}</span><a class="btn sm push" href="{{ route('quotes.show', $q) }}">Open {{ $q->label() }}</a></div>
     @endforeach
 
     {{-- Stage bar (desktop) --}}

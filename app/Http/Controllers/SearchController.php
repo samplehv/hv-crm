@@ -11,8 +11,9 @@ class SearchController extends Controller
 {
     public function index(Request $request)
     {
-        $data = $request->validate(['q' => ['nullable', 'string', 'max:100']]);
-        $q = trim($data['q'] ?? '');
+        // Only the POST body is read: search terms are never taken from the URL (F-8).
+        $q = $request->isMethod('post') ? trim((string) $request->post('q', '')) : '';
+        $q = mb_substr($q, 0, 100);
         $user = $request->user();
         $results = ['projects' => collect(), 'clients' => collect(), 'contacts' => collect()];
         if (mb_strlen($q) >= 2) {

@@ -16,14 +16,17 @@ class ContactController extends Controller
 {
     public function index(Request $request)
     {
-        $f = $request->validate(['q' => ['nullable', 'string', 'max:100']]);
+        // Search terms come only from a POST body, never the URL (F-8).
+        $f = ['q' => $request->isMethod('post') ? mb_substr(trim((string) $request->post('q', '')), 0, 100) : ''];
         $q = Contact::visibleTo($request->user())->whereNull('erased_at')->with('client:id,name');
-        if (! empty($f['q'])) {
+        if ($f['q'] !== '') {
             $term = '%'.str_replace(['%', '_'], ['\%', '\_'], $f['q']).'%';
             $q->where(fn ($w) => $w->where('name', 'like', $term)->orWhere('designation', 'like', $term));
         }
 
-        return view('contacts.index', ['contacts' => $q->orderBy('name')->paginate(30)->withQueryString(), 'f' => $f]);
+        $contacts = $f['q'] !== '' ? $q->orderBy('name')->limit(100)->get() : $q->orderBy('name')->paginate(30);
+
+        return view('contacts.index', ['contacts' => $contacts, 'f' => $f]);
     }
 
     public function create(Request $request)
@@ -51,7 +54,12 @@ class ContactController extends Controller
         if ($contact->erased_at) {
             abort(404);
         }
-        Audit::log('contact.viewed', $contact);
+        // DPDP: record who opened personal data, once per contact per session (F-11).
+        $seen = $request->session()->get('contacts_viewed', []);
+        if (! in_array($contact->id, $seen, true)) {
+            Audit::log('contact.viewed', $contact);
+            $request->session()->put('contacts_viewed', array_slice([...$seen, $contact->id], -500));
+        }
 
         return view('contacts.show', [
             'c' => $contact->load('client', 'owner'),

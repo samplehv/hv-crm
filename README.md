@@ -78,9 +78,13 @@ import, Hindi UI, WhatsApp Business API.
 ## Production checklist (AWS Mumbai)
 `APP_ENV=production`, `APP_DEBUG=false`, `LOG_LEVEL=info`,
 `SESSION_SECURE_COOKIE=true`, `SESSION_ENCRYPT=true`, HTTPS only,
+`TRUSTED_PROXIES` set to the load balancer's subnet (so rate limits see real IPs),
 `DB_CONNECTION=pgsql` (managed PostgreSQL; the audit-log trigger is created
 for Postgres too), `MAIL_MAILER=ses`, a real `MAIL_FROM_ADDRESS`, never run the
 seeder, nightly backups, `composer install --no-dev --optimize-autoloader`,
 `php artisan config:cache route:cache view:cache`. Then a VAPT by a CERT-In
 empanelled firm before go-live. At handover everything moves to HV's own AWS
 and GitHub accounts.
+
+Searches are sent by POST, so names, phones and emails never appear in URLs,
+browser history or access logs (DPDP).

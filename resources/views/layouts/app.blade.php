@@ -19,9 +19,9 @@
 <header class="topbar">
     <div class="topbar-in">
         <a class="brand" href="{{ route('dashboard') }}"><img src="{{ asset('img/hv-mark.png') }}" alt="">HV CRM</a>
-        <form class="topsearch" action="{{ route('search') }}" method="get" role="search">
+        <form class="topsearch" action="{{ route('search') }}" method="post" role="search">@csrf
             <label class="sr-only" for="q-top">Search</label>
-            <input id="q-top" type="search" name="q" placeholder="Search projects, clients, contacts…" value="{{ request('q') }}">
+            <input id="q-top" type="search" name="q" placeholder="Search projects, clients, contacts…" value="{{ request()->isMethod('post') ? request()->post('q') : '' }}">
         </form>
         <div class="top-right">
             @if ($u->branch && ! $u->isSuper())<span class="badge-view hide-sm">{{ $u->branch->name }} branch</span>@endif

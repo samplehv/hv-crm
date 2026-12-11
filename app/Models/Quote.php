@@ -50,8 +50,12 @@ class Quote extends Model
         return ['gross' => $gross, 'discount' => $discount, 'taxable' => $taxable, 'gst' => $gst, 'total' => $taxable + $gst, 'cost' => $cost, 'margin_pct' => $margin];
     }
 
-    /** Reasons this quote needs director/admin approval (empty = none needed). */
-    public function approvalReasons(): array
+    /**
+     * Reasons this quote needs director/admin approval (empty = none needed).
+     * $detail = false hides the margin figure, for people without quotes.margin
+     * (the exact margin lets anyone work out HV's cost) and for the timeline.
+     */
+    public function approvalReasons(bool $detail = false): array
     {
         $r = [];
         $rules = config('crm.approval');
@@ -62,8 +66,12 @@ class Quote extends Model
         if ($t['total'] > $rules['max_total']) {
             $r[] = 'Total is over ₹50 lakh';
         }
-        if ($t['margin_pct'] !== null && $t['margin_pct'] < $rules['min_margin_pct']) {
-            $r[] = 'Margin '.$t['margin_pct'].'% is below '.$rules['min_margin_pct'].'%';
+        // Lines without a cost mean the margin can't be checked, so the director must look.
+        $uncosted = $this->items->filter(fn ($i) => $i->rate > 0 && $i->qty > 0 && (int) $i->cost === 0)->count();
+        if ($uncosted > 0 || ($t['margin_pct'] === null && $t['taxable'] > 0)) {
+            $r[] = $detail ? 'Cost missing on '.max(1, $uncosted).' line(s), so margin can\'t be checked' : 'Needs director pricing review';
+        } elseif ($t['margin_pct'] !== null && $t['margin_pct'] < $rules['min_margin_pct']) {
+            $r[] = $detail ? 'Margin '.$t['margin_pct'].'% is below '.$rules['min_margin_pct'].'%' : 'Needs director pricing review';
         }
 
         return $r;

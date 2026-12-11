@@ -21,6 +21,6 @@ class TaskPolicy
             return true;
         }
 
-        return $user->scope() === 'branch' && $task->branch_id === $user->branch_id;
+        return $user->scope() === 'branch' && $user->branch_id !== null && $task->branch_id === $user->branch_id;
     }
 }

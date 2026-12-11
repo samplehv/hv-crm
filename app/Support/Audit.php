@@ -18,6 +18,12 @@ class Audit
         $userId ??= auth()->id();
         $ip = request()?->ip();
         DB::transaction(function () use ($action, $subject, $meta, $userId, $ip) {
+            // One writer at a time, or two rows could share a prev_hash and fork the chain.
+            // Postgres: transaction-scoped advisory lock (row locks don't stop concurrent inserts).
+            // SQLite: connections use IMMEDIATE transactions (config/database.php), one writer only.
+            if (DB::getDriverName() === 'pgsql') {
+                DB::select("SELECT pg_advisory_xact_lock(hashtext('audit_logs.chain'))");
+            }
             $prev = AuditLog::query()->orderByDesc('id')->lockForUpdate()->value('hash');
             $row = [
                 'user_id' => $userId,

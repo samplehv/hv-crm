@@ -52,7 +52,7 @@ class ProjectController extends Controller
         if (! empty($filters['q'])) {
             $term = '%'.str_replace(['%', '_'], ['\%', '\_'], $filters['q']).'%';
             $q->where(fn ($w) => $w->where('name', 'like', $term)->orWhere('tender_ref', 'like', $term)
-                ->orWhereIn('client_id', Client::where('name', 'like', $term)->select('id')));
+                ->orWhereIn('client_id', Client::visibleTo($user)->where('name', 'like', $term)->select('id')));
         }
         $layout = $filters['layout'] ?? 'list';
         $count = (clone $q)->count();
@@ -195,6 +195,10 @@ class ProjectController extends Controller
             'stage' => ['required', Rule::in(array_keys($project->stages()))],
             'note' => ['nullable', 'string', 'max:1000'],
         ]);
+        // A won deal is closed: only the director or admin may move it again (F-10).
+        if ($project->stage === 'won' && $data['stage'] !== 'won' && ! $request->user()->isSuper()) {
+            throw ValidationException::withMessages(['stage' => 'This project is won. Only the director or admin can reopen it.']);
+        }
         $keys = array_keys($project->stages());
         $backward = array_search($data['stage'], $keys, true) < array_search($project->stage, $keys, true);
         if ($backward && blank($data['note'] ?? null) && $project->stage !== 'lost') {

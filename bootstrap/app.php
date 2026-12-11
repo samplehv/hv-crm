@@ -12,6 +12,12 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Behind the AWS load balancer: trust only the proxies named in TRUSTED_PROXIES
+        // (comma-separated IPs/CIDRs, or * on a private network), so ip() and isSecure() are real (F-4).
+        $proxies = env('TRUSTED_PROXIES');
+        if ($proxies) {
+            $middleware->trustProxies(at: $proxies === '*' ? '*' : array_map('trim', explode(',', $proxies)));
+        }
         $middleware->web(append: [\App\Http\Middleware\SecurityHeaders::class]);
         $middleware->alias([
             'crm' => \App\Http\Middleware\EnsureActiveAndVerified::class,

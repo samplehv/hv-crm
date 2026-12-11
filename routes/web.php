@@ -23,7 +23,7 @@ Route::middleware('guest')->group(function () {
 Route::middleware('auth')->group(function () {
     Route::get('/login/code', [AuthController::class, 'showCode'])->name('login.code');
     Route::post('/login/code', [AuthController::class, 'verifyCode'])->middleware('throttle:login-code');
-    Route::post('/login/code/resend', [AuthController::class, 'resendCode'])->name('login.code.resend');
+    Route::post('/login/code/resend', [AuthController::class, 'resendCode'])->middleware('throttle:login-code')->name('login.code.resend');
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 });
 
@@ -31,7 +31,8 @@ Route::middleware('auth')->group(function () {
 // Each controller action also authorizes the specific record through a policy.
 Route::middleware(['auth', 'crm', 'throttle:app'])->group(function () {
     Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
-    Route::get('/search', [SearchController::class, 'index'])->name('search');
+    // Searches are POSTed so names, phones and emails never land in URLs or access logs (DPDP, F-8).
+    Route::match(['get', 'post'], '/search', [SearchController::class, 'index'])->name('search');
 
     Route::get('/projects', [ProjectController::class, 'index'])->name('projects.index');
     Route::get('/projects/create', [ProjectController::class, 'create'])->name('projects.create');
@@ -69,6 +70,7 @@ Route::middleware(['auth', 'crm', 'throttle:app'])->group(function () {
     Route::put('/clients/{client}', [ClientController::class, 'update'])->name('clients.update');
 
     Route::get('/contacts', [ContactController::class, 'index'])->name('contacts.index');
+    Route::post('/contacts/search', [ContactController::class, 'index'])->name('contacts.search');
     Route::get('/contacts/create', [ContactController::class, 'create'])->name('contacts.create');
     Route::post('/contacts', [ContactController::class, 'store'])->name('contacts.store');
     Route::get('/contacts/{contact}', [ContactController::class, 'show'])->name('contacts.show');

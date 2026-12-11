@@ -38,8 +38,11 @@ class TaskController extends Controller
         ]);
         $t = new Task(['title' => $data['title'], 'due_on' => $data['due_on'] ?? null]);
         if (! empty($data['project_id'])) {
-            $project = Project::findOrFail($data['project_id']);
-            $this->authorize('update', $project);
+            // Same answer for "doesn't exist" and "not yours", so IDs can't be probed (F-10).
+            $project = Project::visibleTo($user)->find($data['project_id']);
+            if (! $project || ! $user->can('update', $project)) {
+                throw ValidationException::withMessages(['project_id' => 'Pick a project from the list.']);
+            }
             $t->project_id = $project->id;
             $t->branch_id = $project->branch_id;
         } else {

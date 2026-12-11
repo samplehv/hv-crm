@@ -10,7 +10,7 @@
         <tbody>@foreach ($pending as $q)
             <tr><td><a href="{{ route('projects.show', $q->project) }}">{{ $q->project->name }}</a><div class="small muted">{{ $q->project->client?->name }}</div></td>
                 <td data-l="Revision">{{ $q->label() }}</td><td class="r num" data-l="Total">@moneyShort($q->totals()['total'])</td>
-                <td data-l="Why">{{ implode('; ', $q->approvalReasons()) }}</td><td data-l="By">{{ $q->creator?->name }}</td>
+                <td data-l="Why">{{ implode('; ', $q->approvalReasons(auth()->user()->hasPerm('quotes.margin'))) }}</td><td data-l="By">{{ $q->creator?->name }}</td>
                 <td data-l="Waiting">{{ $q->submitted_at?->diffForHumans(null, true) }}</td>
                 <td><a class="btn sm {{ $canApprove ? 'primary' : '' }}" href="{{ route('quotes.show', $q) }}">{{ $canApprove ? 'Review' : 'Open' }}</a></td></tr>
         @endforeach</tbody></table></div>

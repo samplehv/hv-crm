@@ -42,7 +42,7 @@ class QuoteController extends Controller
         return view('quotes.show', [
             'q' => $quote,
             't' => $quote->totals(),
-            'reasons' => $quote->approvalReasons(),
+            'reasons' => $quote->approvalReasons($request->user()->hasPerm('quotes.margin')),
             'canEdit' => $request->user()->can('update', $quote),
             'canApprove' => $request->user()->can('approve', $quote),
             'canSeeMargin' => $request->user()->hasPerm('quotes.margin'),
@@ -70,7 +70,7 @@ class QuoteController extends Controller
             'items.*.gst_pct' => ['required', Rule::in(['0', '5', '12', '18', '28'])],
         ]);
         DB::transaction(function () use ($quote, $data, $canMargin) {
-            $oldCosts = $quote->items()->pluck('cost', 'id');
+            $old = $quote->items()->get()->keyBy('id');
             $quote->update(collect($data)->only(['discount_pct', 'valid_days', 'notes'])->all());
             $quote->items()->delete();
             $pos = 0;
@@ -78,8 +78,10 @@ class QuoteController extends Controller
                 if (blank($row['description'] ?? null)) {
                     continue; // empty spare rows
                 }
-                // Engineers without margin rights never see cost, so keep the stored cost.
-                $cost = $canMargin ? (int) ($row['cost'] ?? 0) : (int) ($oldCosts[(int) ($row['id'] ?? 0)] ?? 0);
+                // People without margin rights never see cost. Keep the stored cost only when the
+                // line is the same item (same id, description, make, unit). Anything else is new and
+                // uncosted, which sends the quote to the director (see Quote::approvalReasons).
+                $cost = $canMargin ? (int) ($row['cost'] ?? 0) : $this->keptCost($old->get((int) ($row['id'] ?? 0)), $row);
                 $quote->items()->create([
                     'section' => $row['section'], 'description' => $row['description'], 'make' => $row['make'] ?? null,
                     'unit' => $row['unit'], 'qty' => $row['qty'] ?? 0, 'rate' => $row['rate'] ?? 0, 'cost' => $cost,
@@ -165,6 +167,18 @@ class QuoteController extends Controller
         $recent = Quote::with('project', 'decider')->whereIn('status', ['approved', 'rejected'])->whereNotNull('decided_by')->whereIn('project_id', $visible)->latest('decided_at')->limit(15)->get();
 
         return view('quotes.approvals', ['pending' => $pending, 'recent' => $recent, 'canApprove' => $user->hasPerm('quotes.approve')]);
+    }
+
+    private function keptCost(?\App\Models\QuoteItem $prev, array $row): int
+    {
+        if (! $prev) {
+            return 0;
+        }
+        $same = trim((string) $prev->description) === trim((string) $row['description'])
+            && trim((string) $prev->make) === trim((string) ($row['make'] ?? ''))
+            && $prev->unit === $row['unit'];
+
+        return $same ? (int) $prev->cost : 0;
     }
 
     private function timeline(Quote $quote, string $text): void

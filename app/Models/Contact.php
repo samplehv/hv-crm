@@ -38,7 +38,8 @@ class Contact extends Model
 
     public function isEditableBy(User $user): bool
     {
-        if ($this->erased_at) {
+        // Contacts follow the clients.edit permission, like Client::isEditableBy (F-6).
+        if ($this->erased_at || ! $user->hasPerm('clients.edit')) {
             return false;
         }
 

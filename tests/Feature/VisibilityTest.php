@@ -25,7 +25,8 @@ class VisibilityTest extends TestCase
         $this->as($this->engA)->post(route('projects.activities', $this->projB), ['type' => 'note', 'body' => 'x'])->assertForbidden();
         $this->as($this->engA)->post(route('quotes.store', $this->projB))->assertForbidden();
         $this->as($this->engA)->post(route('guarantees.store', $this->projB), ['kind' => 'EMD', 'amount' => '100'])->assertForbidden();
-        $this->as($this->engA)->post(route('tasks.store'), ['title' => 'x', 'project_id' => $this->projB->id])->assertForbidden();
+        $this->as($this->engA)->post(route('tasks.store'), ['title' => 'x', 'project_id' => $this->projB->id])->assertSessionHasErrors('project_id');
+        $this->assertDatabaseMissing('tasks', ['title' => 'x']);
         $this->assertSame('Project B', $this->projB->fresh()->name);
     }
 
@@ -125,7 +126,7 @@ class VisibilityTest extends TestCase
         $c = $this->makeContact('Private Person', $this->engB, $this->client);
         $this->as($this->engA)->get(route('contacts.show', $c))->assertForbidden();
         $this->as($this->engA)->get(route('contacts.index'))->assertDontSee('Private Person');
-        $this->as($this->engA)->get(route('search', ['q' => 'Private']))->assertDontSee('Private Person');
+        $this->as($this->engA)->post(route('search'), ['q' => 'Private'])->assertDontSee('Private Person');
         $this->as($this->mgrDelhi)->get(route('contacts.show', $c))->assertOk();
     }
 

@@ -33,6 +33,10 @@ class People
             return $q->whereNotIn('role', config('crm.super_roles'))->get();
         }
 
+        if ($user->branch_id === null) {
+            return new Collection;
+        }
+
         return $q->where('branch_id', $user->branch_id)->where('role', 'sales_engineer')->get();
     }
 

@@ -52,17 +52,24 @@ class GuardTest extends TestCase
         }
     }
 
-    public function test_no_raw_html_output_in_views(): void
+    /** Every Blade view, recursively: no raw output, no inline script/style/handlers (strict CSP, F-11). */
+    public function test_views_have_no_raw_html_or_inline_code(): void
     {
-        foreach (glob(resource_path('views/**/*.blade.php')) + glob(resource_path('views/*.blade.php')) as $file) {
-            $this->assertStringNotContainsString('{!!', file_get_contents($file), "$file prints unescaped HTML");
-        }
-        $all = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(resource_path('views')));
+        $count = 0;
+        $all = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(resource_path('views'), \FilesystemIterator::SKIP_DOTS));
         foreach ($all as $f) {
-            if ($f->isFile()) {
-                $this->assertStringNotContainsString('{!!', file_get_contents($f->getPathname()), $f->getPathname().' prints unescaped HTML');
+            if (! str_ends_with($f->getFilename(), '.blade.php')) {
+                continue;
             }
+            $count++;
+            $path = $f->getPathname();
+            $src = file_get_contents($path);
+            $this->assertStringNotContainsString('{!!', $src, "$path prints unescaped HTML");
+            $this->assertDoesNotMatchRegularExpression('/<script(?![^>]*\bsrc=)[^>]*>/i', $src, "$path has an inline script");
+            $this->assertDoesNotMatchRegularExpression('/\sstyle\s*=/i', $src, "$path has an inline style");
+            $this->assertDoesNotMatchRegularExpression('/\son[a-z]+\s*=/i', $src, "$path has an inline event handler");
         }
+        $this->assertGreaterThan(30, $count);
     }
 
     private function source(string $class, string $method): string

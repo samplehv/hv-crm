@@ -12,7 +12,12 @@ class ClientController extends Controller
     public function index(Request $request)
     {
         $f = $request->validate(['type' => ['nullable', Rule::in(array_keys(Client::TYPES))], 'q' => ['nullable', 'string', 'max:100']]);
-        $q = Client::visibleTo($request->user())->withCount(['projects', 'contacts']);
+        $user = $request->user();
+        // Counts only what this person can see, so shared clients don't leak other branches' work (F-7).
+        $q = Client::visibleTo($user)->withCount([
+            'projects' => fn ($p) => $p->visibleTo($user),
+            'contacts' => fn ($c) => $c->visibleTo($user)->whereNull('erased_at'),
+        ]);
         $q->where('type', $f['type'] ?? 'client');
         if (! empty($f['q'])) {
             $q->where('name', 'like', '%'.str_replace(['%', '_'], ['\%', '\_'], $f['q']).'%');
