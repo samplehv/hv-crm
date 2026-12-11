@@ -48,7 +48,8 @@ class StageGate
             $needed = self::requirementsFor($p, 'lost');
         } elseif ($target !== false) {
             $current = array_search($p->stage, $keys, true);
-            $from = ($current === false || $target <= $current) ? $target : $current + 1;
+            // Outside the stage list (for example Lost): every stage up to the target applies (F-25).
+            $from = $current === false ? 0 : ($target <= $current ? $target : $current + 1);
             for ($i = $from; $i <= $target; $i++) {
                 $needed = array_merge($needed, self::requirementsFor($p, $keys[$i]));
             }

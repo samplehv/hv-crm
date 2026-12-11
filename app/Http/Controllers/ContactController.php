@@ -54,10 +54,10 @@ class ContactController extends Controller
     public function show(Request $request, Contact $contact)
     {
         $this->authorize('view', $contact);
-        \App\Support\Recent::push($contact);
         if ($contact->erased_at) {
             abort(404);
         }
+        \App\Support\Recent::push($contact);
         // DPDP: record who opened personal data, once per contact per session (F-11).
         $seen = $request->session()->get('contacts_viewed', []);
         if (! in_array($contact->id, $seen, true)) {

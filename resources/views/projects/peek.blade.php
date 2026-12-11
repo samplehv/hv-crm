@@ -23,5 +23,5 @@
     @forelse ($activities as $a)<li><span>{{ Str::limit($a->body ?: config("crm.activity_types.{$a->type}", ucfirst($a->type)), 120) }}</span><span class="muted small">{{ $a->user?->name }} · {{ $a->created_at->diffForHumans() }}</span></li>
     @empty<li class="muted">No activity yet.</li>@endforelse
 </ul>
-@if ($p->contact)<p class="small"><span class="muted">Main contact:</span> {{ $p->contact->name }}{{ $p->contact->designation ? ', '.$p->contact->designation : '' }}</p>@endif
+@if ($p->contact && ! $p->contact->erased_at)<p class="small"><span class="muted">Main contact:</span> {{ $p->contact->name }}{{ $p->contact->designation ? ', '.$p->contact->designation : '' }}</p>@endif
 <div class="btnrow"><button class="btn" type="button" data-close>Close</button><a class="btn primary" href="{{ route('projects.show', $p) }}">Open project</a></div>

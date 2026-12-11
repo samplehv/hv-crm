@@ -54,7 +54,9 @@ class AuditB9Test extends TestCase
         $q = $this->save($q, $this->engA, [$item->id => $this->line($p, ['id' => $item->id])]);
         $this->assertSame(95000, $q->items->first()->cost);
 
+        // An inactive price-list item (a different item from the one already on the quote) carries no cost.
         $old = $this->product(false);
+        $old->forceFill(['name' => 'Cassette 3 TR'])->save();
         $q = $this->save($q, $this->engA, ['n2' => $this->line($old)]);
         $this->assertSame(0, $q->items->first()->cost);
         $this->assertNull($q->items->first()->product_id);

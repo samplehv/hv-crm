@@ -181,7 +181,7 @@
       body.textContent = 'Loading…';
       peek.showModal();
       fetch(card.getAttribute('data-peek'), { headers: { 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' })
-        .then(function (r) { if (!r.ok) throw new Error(); return r.text(); })
+        .then(function (r) { if (!r.ok || r.redirected) throw new Error(); return r.text(); })
         .then(function (html) { body.innerHTML = html; })
         .catch(function () { location.href = card.href; });
     });

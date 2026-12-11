@@ -92,9 +92,6 @@ class QuoteController extends Controller
                 if (blank($row['description'] ?? null)) {
                     continue; // empty spare rows
                 }
-                // People without margin rights never see cost. Keep the stored cost only when the
-                // line is the same item (same id, description, make, unit). Anything else is new and
-                // uncosted, which sends the quote to the director (see Quote::approvalReasons).
                 // People without margin rights never send cost. An existing line keeps its stored cost
                 // (a manager may have set a project-specific one, F-19); only a NEW line picked from the
                 // active price list takes the list cost, while it is still that item.
@@ -106,7 +103,10 @@ class QuoteController extends Controller
                 } elseif ($prev && $this->sameItem($prev->description, $prev->make, $prev->unit, $row)) {
                     $cost = (int) $prev->cost;
                 } else {
-                    $cost = $product ? $product->cost : 0;
+                    // No matching id (stripped, or the line was removed and re-added): never let that lower
+                    // a cost already on this quote for the same item (F-19 re-check).
+                    $kept = $old->filter(fn ($o) => ($product && $o->product_id === $product->id) || $this->sameItem($o->description, $o->make, $o->unit, $row))->max('cost');
+                    $cost = max($product ? $product->cost : 0, (int) $kept);
                 }
                 $quote->items()->create([
                     'product_id' => $product?->id, 'hsn' => $row['hsn'] ?? null,

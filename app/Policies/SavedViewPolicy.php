@@ -9,6 +9,6 @@ class SavedViewPolicy
 {
     public function delete(User $user, SavedView $view): bool
     {
-        return $view->user_id === $user->id;
+        return $user->is_active && $view->user_id === $user->id;
     }
 }

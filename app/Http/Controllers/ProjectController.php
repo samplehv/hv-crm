@@ -244,6 +244,10 @@ class ProjectController extends Controller
             'stage' => ['required', Rule::in(array_keys($project->stages()))],
             'note' => ['nullable', 'string', 'max:1000'],
         ]);
+        // A lost project comes back only through Reopen, which returns it to Enquiry (F-25).
+        if ($project->stage === 'lost') {
+            throw ValidationException::withMessages(['stage' => 'This project is lost. Reopen it first; it goes back to Enquiry.']);
+        }
         // A won deal is closed: only the director or admin may move it again (F-10).
         if ($project->stage === 'won' && $data['stage'] !== 'won' && ! $request->user()->isSuper()) {
             throw ValidationException::withMessages(['stage' => 'This project is won. Only the director or admin can reopen it.']);
@@ -266,7 +270,7 @@ class ProjectController extends Controller
     public function peek(Request $request, Project $project)
     {
         $this->authorize('view', $project);
-        $project->load(['client:id,name', 'contact:id,name,designation', 'owner:id,name']);
+        $project->load(['client:id,name', 'contact:id,name,designation,erased_at', 'owner:id,name']);
 
         return view('projects.peek', [
             'p' => $project,
