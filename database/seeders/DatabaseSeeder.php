@@ -1,0 +1,203 @@
+<?php
+
+namespace Database\Seeders;
+
+use App\Models\Activity;
+use App\Models\Branch;
+use App\Models\Client;
+use App\Models\Contact;
+use App\Models\Guarantee;
+use App\Models\Project;
+use App\Models\Quote;
+use App\Models\Task;
+use App\Models\User;
+use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Hash;
+use RuntimeException;
+
+/**
+ * FAKE demo data only. Every name, number and email below is invented.
+ * Refuses to run in production so demo accounts never reach a live system.
+ */
+class DatabaseSeeder extends Seeder
+{
+    public const DEMO_PASSWORD = 'Demo-password-2026';
+
+    public function run(): void
+    {
+        if (app()->environment('production')) {
+            throw new RuntimeException('Demo data must never be seeded in production.');
+        }
+
+        $delhi = Branch::create(['name' => 'Delhi', 'city' => 'New Delhi']);
+        $noida = Branch::create(['name' => 'Noida', 'city' => 'Noida']);
+
+        $pw = Hash::make(self::DEMO_PASSWORD);
+        $mk = function (string $name, string $email, string $role, ?Branch $b) use ($pw) {
+            $u = new User(['name' => $name, 'email' => $email, 'phone' => '+9198100'.random_int(10000, 99999)]);
+            $u->password = $pw;
+            $u->role = $role;
+            $u->branch_id = $b?->id;
+            $u->is_active = true;
+
+            $u->save();
+
+            return $u;
+        };
+        $admin = $mk('Asha Admin', 'admin@demo.test', 'admin', null);
+        $director = $mk('Dev Director', 'director@demo.test', 'director', null);
+        $mgrD = $mk('Meera Kapoor', 'manager.delhi@demo.test', 'sales_manager', $delhi);
+        $mgrN = $mk('Naveen Rao', 'manager.noida@demo.test', 'sales_manager', $noida);
+        $eng1 = $mk('Rohit Sharma', 'rohit@demo.test', 'sales_engineer', $delhi);
+        $eng2 = $mk('Priya Verma', 'priya@demo.test', 'sales_engineer', $delhi);
+        $eng3 = $mk('Imran Khan', 'imran@demo.test', 'sales_engineer', $noida);
+
+        $client = function (string $name, string $type, ?string $sector, string $city, ?Branch $b, ?User $owner) {
+            $c = new Client(['name' => $name, 'type' => $type, 'sector' => $sector, 'city' => $city]);
+            $c->branch_id = $b?->id;
+            $c->owner_id = $owner?->id;
+            $c->save();
+
+            return $c;
+        };
+        $clients = [
+            $client('Northern Institute of Medical Sciences (demo)', 'client', 'Healthcare', 'New Delhi', $delhi, $eng1),
+            $client('Central Works Division XII (demo)', 'client', 'Government', 'New Delhi', $delhi, $eng2),
+            $client('Indus Power Corporation (demo)', 'client', 'PSU', 'Noida', $noida, $eng3),
+            $client('Station HQ Cantonment (demo)', 'client', 'Defence', 'Delhi Cantt', $delhi, $mgrD),
+            $client('Skyline Business Park (demo)', 'client', 'Commercial', 'Gurugram', $delhi, $eng1),
+            $client('Greenfield University (demo)', 'client', 'Education', 'Greater Noida', $noida, $eng3),
+            $client('Hotel Aravali Grand (demo)', 'client', 'Hospitality', 'New Delhi', $delhi, $eng2),
+        ];
+        $consultants = [
+            $client('Mehta Building Services Consultants (demo)', 'consultant', null, 'New Delhi', null, null),
+            $client('Arcon Architects (demo)', 'consultant', null, 'Noida', null, null),
+        ];
+        $competitors = [
+            $client('CoolTech Engineers (demo)', 'competitor', null, 'Delhi', null, null),
+            $client('Polar HVAC Projects (demo)', 'competitor', null, 'Faridabad', null, null),
+        ];
+
+        $people = ['Ramesh Gupta' => 'Executive Engineer (E&M)', 'Sunita Jain' => 'Purchase Manager', 'Col. A. Singh' => 'Garrison Engineer', 'Vikas Malhotra' => 'Facility Head', 'Dr. K. Nair' => 'Medical Superintendent', 'Anil Bose' => 'AGM Projects', 'Pooja Arora' => 'Admin Manager'];
+        $contacts = [];
+        $i = 0;
+        foreach ($people as $name => $desig) {
+            $cl = $clients[$i % count($clients)];
+            $c = new Contact(['client_id' => $cl->id, 'name' => $name, 'designation' => $desig, 'phone' => '+9198'.str_pad((string) (11000000 + $i * 7919), 8, '0', STR_PAD_LEFT), 'email' => 'contact'.$i.'@client.demo.test', 'source' => ['Visiting card', 'Tender document', 'Phone call'][$i % 3], 'collected_on' => now()->subDays(40 + $i)]);
+            $c->branch_id = $cl->branch_id;
+            $c->owner_id = $cl->owner_id ?? $mgrD->id;
+            $c->save();
+            $contacts[] = $c;
+            $i++;
+        }
+
+        $specs = [
+            // name, client idx, pipeline, stage, value, owner, bid due offset, consultant idx
+            ['OPD block VRF and ventilation', 0, 'tender', 'bid_submitted', 12500000, $eng1, 3, 0],
+            ['Office complex chiller replacement', 1, 'tender', 'technical', 34000000, $eng2, -5, 0],
+            ['Corporate office ducted split units', 2, 'tender', 'survey_boq', 4850000, $eng3, 9, 1],
+            ['Officers mess AHU retrofit', 3, 'tender', 'qualified', 7600000, $mgrD, 14, null],
+            ['Tower B VRF – floors 4 to 12', 4, 'direct', 'quote_sent', 9200000, $eng1, null, 0],
+            ['New academic block HVAC', 5, 'tender', 'l1', 21000000, $eng3, -20, 1],
+            ['Banquet hall cooling upgrade', 6, 'direct', 'negotiation', 3800000, $eng2, null, null],
+            ['ICU clean room air handling', 0, 'tender', 'enquiry', 15000000, $eng1, 21, 0],
+            ['Data centre precision cooling', 2, 'tender', 'loa', 18500000, $eng3, -40, null],
+            ['Guest house split ACs', 3, 'direct', 'won', 1450000, $mgrD, null, null],
+            ['Library ventilation fans', 5, 'tender', 'lost', 2600000, $eng3, -60, 1],
+            ['Basement car park ventilation', 4, 'direct', 'enquiry', 2200000, $eng1, null, null],
+            ['Ward block AMC renewal', 0, 'direct', 'site_survey', 950000, $eng2, null, null],
+        ];
+
+        foreach ($specs as $n => [$name, $ci, $pipe, $stage, $value, $owner, $due, $cons]) {
+            $cl = $clients[$ci];
+            $p = new Project([
+                'name' => $name, 'pipeline' => $pipe, 'client_id' => $cl->id, 'contact_id' => $contacts[$ci % count($contacts)]->id,
+                'consultant_id' => $cons !== null ? $consultants[$cons]->id : null,
+                'source' => $pipe === 'tender' ? 'CPPP' : 'Repeat client', 'requirement_type' => ['VRF / VRV', 'Chiller plant', 'Ducted split', 'AHU / FCU'][$n % 4],
+                'value' => $value, 'expected_close' => now()->addDays(30 + $n * 7),
+            ]);
+            $p->stage = $stage;
+            $p->owner_id = $owner->id;
+            $p->branch_id = $owner->branch_id;
+            $order = array_keys(config("crm.pipelines.$pipe.stages"));
+            $reached = $stage === 'lost' ? 3 : array_search($stage, $order, true);
+            if ($pipe === 'tender') {
+                $p->tender_portal = ['CPPP', 'GeM', 'DefProc'][$n % 3];
+                $p->tender_ref = '2026_DEMO_'.(18000 + $n * 37);
+                $p->bid_due = $due !== null ? today()->addDays($due) : null;
+                $p->prebid_date = $due !== null ? today()->addDays($due - 10) : null;
+                if ($reached >= 1) { $p->go_decision = true; }
+                if ($reached >= 2) { $p->survey_date = today()->subDays(20); $p->survey_engineer_id = $owner->id; }
+                if ($reached >= 3) { $p->bid_submitted_on = today()->subDays(2); }
+                if ($reached >= 4) { $p->technical_result = 'cleared'; }
+                if ($reached >= 5) { $p->l1_position = 'L1'; }
+                if ($reached >= 6) { $p->final_value = (int) round($value * 0.96); $p->loa_number = 'LOA/DEMO/'.$n; $p->loa_date = today()->subDays(5); }
+            } else {
+                if ($reached >= 1) { $p->survey_date = today()->subDays(15); $p->survey_engineer_id = $owner->id; }
+                if ($reached >= 3) { $p->final_value = (int) round($value * 0.95); }
+                if ($stage === 'won') { $p->po_number = 'PO-DEMO-'.$n; $p->closed_at = now()->subDays(3); }
+            }
+            if ($stage === 'lost') { $p->lost_reason = 'Price'; $p->winning_competitor_id = $competitors[0]->id; $p->closed_at = now()->subDays(10); }
+            $p->last_activity_at = $n === 3 ? now()->subDays(20) : now()->subDays($n % 5);
+            $p->created_at = now()->subDays(50 - $n * 2);
+            $p->save();
+
+            $p->changes()->create(['field' => 'created', 'new_value' => 'enquiry', 'user_id' => $owner->id]);
+
+            $needsQuote = ($pipe === 'tender' && $reached >= 2) || ($pipe === 'direct' && $reached >= 2) || $stage === 'lost';
+            if ($needsQuote) {
+                $q = new Quote(['discount_pct' => 5, 'valid_days' => 30, 'notes' => "Prices are ex-works plus GST.\nDelivery 6 to 8 weeks from PO."]);
+                $q->project_id = $p->id;
+                $q->revision = 0;
+                $q->created_by = $owner->id;
+                $q->status = $reached >= 3 || $stage === 'won' ? 'approved' : 'draft';
+                $q->save();
+                $scale = $value / 1000000;
+                $q->items()->createMany([
+                    ['section' => 'Outdoor units', 'description' => 'VRF outdoor unit 22 HP, inverter', 'make' => 'Make A', 'unit' => 'Nos', 'qty' => max(1, round($scale / 2)), 'rate' => 780000, 'cost' => 640000, 'gst_pct' => 28, 'position' => 0],
+                    ['section' => 'Indoor units', 'description' => 'Ceiling cassette indoor unit 2 TR', 'make' => 'Make A', 'unit' => 'Nos', 'qty' => max(2, round($scale * 2)), 'rate' => 68000, 'cost' => 55000, 'gst_pct' => 28, 'position' => 1],
+                    ['section' => 'Piping', 'description' => 'Copper refrigerant piping with insulation', 'make' => null, 'unit' => 'Rmt', 'qty' => round($scale * 40), 'rate' => 1450, 'cost' => 1150, 'gst_pct' => 18, 'position' => 2],
+                    ['section' => 'Installation', 'description' => 'Installation, testing and commissioning', 'make' => null, 'unit' => 'Job', 'qty' => 1, 'rate' => (int) round($value * 0.08), 'cost' => (int) round($value * 0.06), 'gst_pct' => 18, 'position' => 3],
+                ]);
+                if ($n === 0) {
+                    // A second revision waiting for the director: discount over 10%.
+                    $q2 = $q->replicate(['status']);
+                    $q2->revision = 1;
+            $q2->discount_pct = 12;
+                    $q2->status = 'pending';
+                    $q2->submitted_at = now()->subHours(5);
+                    $q2->save();
+                    foreach ($q->items as $it) { $q2->items()->create($it->only(['section', 'description', 'make', 'unit', 'qty', 'rate', 'cost', 'gst_pct', 'position'])); }
+                }
+            }
+            if ($pipe === 'tender' && $reached >= 3) {
+                $p->guarantees()->create(['kind' => 'EMD', 'amount' => (int) round($value * 0.02), 'mode' => ['DD', 'BG', 'Online'][$n % 3], 'bank' => 'Demo Bank', 'number' => 'EMD'.(5500 + $n), 'issued_on' => today()->subDays(10), 'due_on' => today()->addDays([6, 14, 28, 45][$n % 4]), 'status' => 'active']);
+            }
+            if ($stage === 'loa') {
+                $p->guarantees()->create(['kind' => 'PBG', 'amount' => (int) round($value * 0.05), 'mode' => 'BG', 'bank' => 'Demo Bank', 'number' => 'PBG'.(7700 + $n), 'issued_on' => today()->subDays(3), 'due_on' => today()->addDays(25), 'status' => 'active']);
+            }
+
+            foreach ([['call', 'Connected', 'Discussed site timings and tender scope.'], ['site_visit', null, 'Measured plant room and shaft sizes. Photos with the survey sheet.'], ['whatsapp', 'Sent details', 'Shared company profile and completion certificates.']] as $k => [$type, $outcome, $body]) {
+                if ($k > $n % 3) { break; }
+                $a = new Activity(['type' => $type, 'outcome' => $outcome, 'body' => $body]);
+                $a->project_id = $p->id;
+                $a->user_id = $owner->id;
+                $a->created_at = now()->subDays(($n % 5) + $k * 3);
+                $a->save();
+            }
+
+            if ($p->isOpen()) {
+                $t = new Task(['title' => ['Call client about pre-bid queries', 'Get EMD DD from accounts', 'Send revised BOQ', 'Confirm survey date with site'][$n % 4], 'due_on' => today()->addDays(($n % 4) - 1)]);
+                $t->project_id = $p->id;
+                $t->assignee_id = $owner->id;
+                $t->created_by = $owner->id;
+                $t->branch_id = $p->branch_id;
+                $t->save();
+            }
+        }
+
+        // One project shared by the Delhi manager with an engineer who doesn't own it.
+        $shared = Project::where('name', 'Officers mess AHU retrofit')->first();
+        $shared->shares()->create(['user_id' => $eng2->id, 'can_edit' => true])->forceFill(['granted_by' => $mgrD->id])->save();
+    }
+}

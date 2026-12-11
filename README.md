@@ -1,0 +1,86 @@
+# HV CRM (prototype)
+
+Sales CRM for HV Airconditioning Systems Pvt. Ltd.: tenders and direct
+projects, clients, contacts, tasks, BOQ quotes with director approval, EMD and
+PBG tracking, weekly review and reports. Built in Laravel to the finalised HV
+design (`D:\CLAUDE\hv-crm\DESIGN.md`), phone first.
+
+**All data in this prototype is fake.** Never load HV's real customer data on mmb's accounts.
+
+## Run it on your PC (Windows, Laravel Herd)
+
+Open a terminal in this folder (`D:\CLAUDE\hv-crm-app`) and run once:
+
+```powershell
+composer setup
+```
+
+That installs packages, creates `.env`, and builds a fresh local database
+with demo data. Then start it:
+
+```powershell
+php artisan serve
+```
+
+Open http://127.0.0.1:8000. To reset the demo data at any time: `php artisan migrate:fresh --seed`.
+
+### Demo accounts (password for all: `Demo-password-2026`)
+
+| Email | Role | Branch |
+|---|---|---|
+| admin@demo.test | Admin | all |
+| director@demo.test | Director | all |
+| manager.delhi@demo.test | Sales manager | Delhi |
+| manager.noida@demo.test | Sales manager | Noida |
+| rohit@demo.test, priya@demo.test | Sales engineer | Delhi |
+| imran@demo.test | Sales engineer | Noida |
+
+Admin and director get a 6-digit sign-in code by email on a new device. On
+your PC no email is sent: the code is written to `storage\logs\laravel.log`
+(search for "sign-in code"). Tick "Trust this device" to skip it for 30 days.
+
+### Run the tests
+```powershell
+php artisan test
+composer audit
+```
+
+## What's in it
+- **My Day:** follow-ups due, bids due this week, approvals waiting, EMD/PBG alerts, stale projects, pipeline numbers with a trend line.
+- **Projects:** tender (8 stages) and direct (5 stages) pipelines, card list or board, saved views (mine, bids this week, no activity 14 days, won, lost). Project page: highlights, stage bar, "to move to the next stage, fill…" checklist with inline fields and tips, activity log (call, WhatsApp, visit with GPS, note) with next follow-up, tasks, quotes, EMD/PBG, and access/sharing.
+- **Quotes (BOQ):** revisions R0, R1…, sections, GST, discount, margin (managers/admin only), print/PDF. Over 10% discount, over ₹50 lakh, or margin under 12% goes to the director; nobody approves their own quote. Approved revisions are locked.
+- **Clients:** clients, consultants (projects specified, win rate) and competitors (who beat us).
+- **Contacts:** call / WhatsApp / email buttons, consent and source panel, consent withdrawal, erasure (admin/director).
+- **Reports:** pipeline by stage, lost reasons, win rate by sector, competitors, consultants, pipeline by owner, "what changed this week" for the Monday review, logged Excel (CSV) export.
+- **Admin:** users (activate, role, branch, password reset, forget devices), roles and permissions matrix, branches, audit log with tamper check, DPDP data requests.
+
+## Roles
+Admin and director have the same authority. Sales managers see their branch;
+sales engineers see their own records. Admin can widen or narrow that per role
+and toggle each permission (Admin → Roles and permissions). Admin can share
+any project with anyone; a sales manager can share their branch's projects
+with their branch engineers (view only or edit).
+
+## Assumptions made before HV confirmed (change in `config/crm.php`)
+- Tender stages, required fields and probabilities as drafted for Amit (B4); direct pipeline Enquiry → Site survey → Quote sent → Negotiation → Won (B6).
+- Approval: discount over 10% or total over ₹50 lakh (B9); margin floor 12% (C6).
+- Lost reasons: Price, Technical, Tender cancelled, No bid, Other (B8).
+- Screens say **Project** and **Client** (mmb, 11 Dec 2026).
+- Idle sign-out after 30 minutes (E7). Alerts at 30/15/7 days (B10) show on My Day; email alerts come later.
+- Clients (companies) are visible branch-wide; contacts (people) follow the record scope, because they hold personal data.
+- Quote PDF uses placeholders for HV's GSTIN, address and signatory (C4).
+
+## Not in the prototype yet
+Emailed alerts and the nightly reminder job, passkeys for the admin, file
+uploads (BOQ attachments, document vault, site photos), rate library, Excel
+import, Hindi UI, WhatsApp Business API.
+
+## Production checklist (AWS Mumbai)
+`APP_ENV=production`, `APP_DEBUG=false`, `LOG_LEVEL=info`,
+`SESSION_SECURE_COOKIE=true`, `SESSION_ENCRYPT=true`, HTTPS only,
+`DB_CONNECTION=pgsql` (managed PostgreSQL; the audit-log trigger is created
+for Postgres too), `MAIL_MAILER=ses`, a real `MAIL_FROM_ADDRESS`, never run the
+seeder, nightly backups, `composer install --no-dev --optimize-autoloader`,
+`php artisan config:cache route:cache view:cache`. Then a VAPT by a CERT-In
+empanelled firm before go-live. At handover everything moves to HV's own AWS
+and GitHub accounts.

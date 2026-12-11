@@ -1,0 +1,180 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Mail\LoginCodeMail;
+use App\Models\LoginCode;
+use App\Models\TrustedDevice;
+use App\Models\User;
+use App\Support\Audit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
+
+class AuthController extends Controller
+{
+    private const DEVICE_COOKIE = 'hv_trusted_device';
+
+    public function showLogin()
+    {
+        return view('auth.login');
+    }
+
+    public function login(Request $request)
+    {
+        $data = $request->validate([
+            'email' => ['required', 'email:rfc', 'max:190'],
+            'password' => ['required', 'string', 'max:200'],
+        ]);
+        $email = mb_strtolower(trim($data['email']));
+        $ipKey = 'login-ip:'.$request->ip();
+        $pairKey = 'login:'.sha1($email.'|'.$request->ip());
+
+        // Tight limit per (email, IP) and a looser one per IP, so an outsider
+        // cannot lock a staff member out from the office network.
+        if (RateLimiter::tooManyAttempts($pairKey, 5) || RateLimiter::tooManyAttempts($ipKey, 30)) {
+            return back()->withErrors(['email' => 'Too many attempts. Try again in 15 minutes.'])->onlyInput('email');
+        }
+
+        if (! Auth::attempt(['email' => $email, 'password' => $data['password']])) {
+            RateLimiter::hit($pairKey, 900);
+            RateLimiter::hit($ipKey, 900);
+            Audit::log('auth.failed', null, ['email_hash' => hash_hmac('sha256', $email, (string) config('app.key'))]);
+
+            return back()->withErrors(['email' => 'Email or password is incorrect.'])->onlyInput('email');
+        }
+
+        $user = Auth::user();
+        if (! $user->is_active) {
+            Auth::logout();
+            Audit::log('auth.inactive', null, [], $user->id);
+
+            return back()->withErrors(['email' => 'Your account is not active yet. Ask your admin.'])->onlyInput('email');
+        }
+
+        RateLimiter::clear($pairKey);
+        $request->session()->regenerate();
+        $request->session()->put('last_seen_at', time());
+
+        if ($user->needsLoginCode() && ! $this->deviceIsTrusted($request, $user)) {
+            $this->sendCode($user);
+
+            return redirect()->route('login.code');
+        }
+
+        return $this->finish($request, $user, 'password');
+    }
+
+    public function showCode(Request $request)
+    {
+        $user = $request->user();
+        if (! $user->needsLoginCode() || $request->session()->get('second_step_passed')) {
+            return redirect()->route('dashboard');
+        }
+
+        return view('auth.code', ['masked' => $this->mask($user->email)]);
+    }
+
+    public function verifyCode(Request $request)
+    {
+        $user = $request->user();
+        $data = $request->validate(['code' => ['required', 'digits:6'], 'trust' => ['nullable', 'boolean']]);
+
+        $code = LoginCode::where('user_id', $user->id)->whereNull('used_at')
+            ->where('expires_at', '>', now())->latest('id')->first();
+
+        if (! $code || $code->attempts >= 5) {
+            return back()->withErrors(['code' => 'This code has expired. Send a new one.']);
+        }
+        if (! Hash::check($data['code'], $code->code_hash)) {
+            $code->increment('attempts');
+            Audit::log('auth.code_failed', null, [], $user->id);
+
+            return back()->withErrors(['code' => 'That code is not right. Check the latest email.']);
+        }
+
+        $code->forceFill(['used_at' => now()])->save();
+        $response = $this->finish($request, $user, 'email_code');
+
+        if ($request->boolean('trust')) {
+            $token = Str::random(64);
+            TrustedDevice::create([
+                'user_id' => $user->id,
+                'token_hash' => hash('sha256', $token),
+                'label' => Str::limit((string) $request->userAgent(), 110),
+                'expires_at' => now()->addDays(config('crm.trusted_device_days')),
+            ]);
+            $response->withCookie(cookie(self::DEVICE_COOKIE, $token, config('crm.trusted_device_days') * 1440, null, null, $request->isSecure(), true, false, 'strict'));
+        }
+
+        return $response;
+    }
+
+    public function resendCode(Request $request)
+    {
+        $user = $request->user();
+        $key = 'login-code:'.$user->id;
+        if (RateLimiter::tooManyAttempts($key, 3)) {
+            return back()->withErrors(['code' => 'Please wait a few minutes before asking for another code.']);
+        }
+        RateLimiter::hit($key, 600);
+        $this->sendCode($user);
+
+        return back()->with('status', 'A new code is on its way.');
+    }
+
+    public function logout(Request $request)
+    {
+        Audit::log('auth.sign_out');
+        Auth::logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        return redirect()->route('login');
+    }
+
+    private function finish(Request $request, User $user, string $method)
+    {
+        $request->session()->put('second_step_passed', true);
+        $request->session()->regenerate();
+        $user->forceFill(['last_login_at' => now()])->save();
+        Audit::log('auth.sign_in', null, ['method' => $method], $user->id);
+
+        return redirect()->intended(route('dashboard'));
+    }
+
+    private function sendCode(User $user): void
+    {
+        LoginCode::where('user_id', $user->id)->whereNull('used_at')->update(['used_at' => now()]);
+        $code = (string) random_int(100000, 999999);
+        LoginCode::create([
+            'user_id' => $user->id,
+            'code_hash' => Hash::make($code),
+            'expires_at' => now()->addMinutes(config('crm.login_code_minutes')),
+        ]);
+        Mail::to($user->email)->send(new LoginCodeMail($code, config('crm.login_code_minutes')));
+        Audit::log('auth.code_sent', null, [], $user->id);
+    }
+
+    private function deviceIsTrusted(Request $request, User $user): bool
+    {
+        $token = $request->cookie(self::DEVICE_COOKIE);
+        if (! is_string($token) || strlen($token) !== 64) {
+            return false;
+        }
+
+        return TrustedDevice::where('user_id', $user->id)
+            ->where('token_hash', hash('sha256', $token))
+            ->where('expires_at', '>', now())->exists();
+    }
+
+    private function mask(string $email): string
+    {
+        [$local, $domain] = explode('@', $email, 2) + [1 => ''];
+
+        return mb_substr($local, 0, 1).'••••@'.$domain;
+    }
+}

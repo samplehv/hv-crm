@@ -1,0 +1,120 @@
+<?php
+
+/*
+ * HV CRM business rules in one place. The UI and server-side validation both
+ * read from here, so a stage rule is never duplicated in a view.
+ * Assumptions made before HV confirmed them are marked "ASSUMPTION".
+ */
+return [
+
+    'roles' => [
+        'admin' => 'Admin',
+        'director' => 'Director',
+        'sales_manager' => 'Sales manager',
+        'sales_engineer' => 'Sales engineer',
+    ],
+
+    // Admin and director always hold every permission (decided by mmb, 11 Dec 2026).
+    'super_roles' => ['admin', 'director'],
+
+    // Which records a role sees by default. Admin can change this for manager/engineer.
+    'scopes' => ['all' => 'All branches', 'branch' => 'Own branch', 'own' => 'Own records only'],
+
+    // Editable by admin on the Roles screen (for sales_manager and sales_engineer).
+    'permissions' => [
+        'scope' => ['label' => 'Records they see', 'type' => 'scope', 'defaults' => ['sales_manager' => 'branch', 'sales_engineer' => 'own']],
+        'projects.create' => ['label' => 'Create projects', 'defaults' => ['sales_manager' => true, 'sales_engineer' => true]],
+        'projects.reassign' => ['label' => 'Change project owner (within what they see)', 'defaults' => ['sales_manager' => true, 'sales_engineer' => false]],
+        'projects.share' => ['label' => 'Share a project with an engineer', 'defaults' => ['sales_manager' => true, 'sales_engineer' => false]],
+        'projects.delete' => ['label' => 'Delete projects', 'defaults' => ['sales_manager' => false, 'sales_engineer' => false]],
+        'clients.edit' => ['label' => 'Add and edit clients', 'defaults' => ['sales_manager' => true, 'sales_engineer' => true]],
+        'quotes.margin' => ['label' => 'See cost and margin on quotes', 'defaults' => ['sales_manager' => true, 'sales_engineer' => false]],
+        'quotes.approve' => ['label' => 'Approve quotes', 'defaults' => ['sales_manager' => false, 'sales_engineer' => false]],
+        'reports.view' => ['label' => 'See reports', 'defaults' => ['sales_manager' => true, 'sales_engineer' => false]],
+        'export.data' => ['label' => 'Export to Excel (logged)', 'defaults' => ['sales_manager' => false, 'sales_engineer' => false]],
+    ],
+
+    // ASSUMPTION (B4): the 8 tender stages as drafted for Amit. "requires" lists
+    // what must be filled to ENTER the stage. Special keys: quote, approved_quote, emd, pbg.
+    'pipelines' => [
+        'tender' => [
+            'label' => 'Tender',
+            'stages' => [
+                'enquiry' => ['label' => 'Enquiry', 'p' => 10, 'requires' => ['client_id', 'source', 'requirement_type'],
+                    'tips' => ['Note the tender portal and ID as soon as you see it', 'Find out who the consultant is']],
+                'qualified' => ['label' => 'Qualified', 'p' => 20, 'requires' => ['value', 'owner_id', 'tender_ref', 'go_decision'],
+                    'tips' => ['Record the go / no-go decision and who made it', 'Download the full tender document']],
+                'survey_boq' => ['label' => 'Site survey & BOQ', 'p' => 35, 'requires' => ['survey_date', 'survey_engineer_id', 'quote'],
+                    'tips' => ['Take site photos at check-in', 'Start BOQ R0 from the rate list']],
+                'bid_submitted' => ['label' => 'Bid submitted', 'p' => 50, 'requires' => ['bid_submitted_on', 'emd', 'approved_quote'],
+                    'tips' => ['Confirm EMD mode with accounts', 'Upload the signed bid cover letter']],
+                'technical' => ['label' => 'Technical cleared', 'p' => 60, 'requires' => ['technical_result'],
+                    'tips' => ['Log every clarification the client asks for']],
+                'l1' => ['label' => 'Commercial open / L1', 'p' => 80, 'requires' => ['l1_position'],
+                    'tips' => ['Record competitor rates from the opening sheet']],
+                'loa' => ['label' => 'Negotiation / LOA', 'p' => 90, 'requires' => ['final_value', 'loa_number', 'loa_date'],
+                    'tips' => ['Check PBG amount and validity in the LOA']],
+                'won' => ['label' => 'Won', 'p' => 100, 'requires' => ['po_number', 'pbg', 'handover_done'],
+                    'tips' => ['Hand over drawings and BOQ to the projects team']],
+            ],
+        ],
+        'direct' => [
+            'label' => 'Direct',
+            'stages' => [
+                'enquiry' => ['label' => 'Enquiry', 'p' => 10, 'requires' => ['client_id', 'source', 'requirement_type'], 'tips' => ['Call back within one working day']],
+                'site_survey' => ['label' => 'Site survey', 'p' => 30, 'requires' => ['survey_date', 'survey_engineer_id'], 'tips' => ['Take photos and measurements']],
+                'quote_sent' => ['label' => 'Quote sent', 'p' => 50, 'requires' => ['value', 'approved_quote'], 'tips' => ['Follow up within 3 days']],
+                'negotiation' => ['label' => 'Negotiation', 'p' => 75, 'requires' => ['final_value'], 'tips' => ['Any new discount needs a new revision']],
+                'won' => ['label' => 'Won', 'p' => 100, 'requires' => ['po_number'], 'tips' => ['Collect the advance']],
+            ],
+        ],
+    ],
+
+    'lost' => ['label' => 'Lost', 'requires' => ['lost_reason']],
+
+    'field_labels' => [
+        'client_id' => 'Client', 'source' => 'Source', 'requirement_type' => 'Requirement type',
+        'value' => 'Estimated value', 'owner_id' => 'Owner', 'tender_ref' => 'Tender ID or client reference',
+        'go_decision' => 'Go / no-go decision', 'survey_date' => 'Survey date', 'survey_engineer_id' => 'Survey engineer',
+        'quote' => 'BOQ R0 created', 'approved_quote' => 'Approved quote', 'bid_submitted_on' => 'Bid submission date',
+        'emd' => 'EMD recorded', 'technical_result' => 'Technical bid result', 'l1_position' => 'L1 / L2 position',
+        'final_value' => 'Final value', 'loa_number' => 'LOA or PO number', 'loa_date' => 'LOA date',
+        'po_number' => 'Work order / PO number', 'pbg' => 'PBG recorded', 'handover_done' => 'Handed over to projects team',
+        'lost_reason' => 'Lost reason',
+    ],
+
+    // Fields a user can fill straight from the stage checklist.
+    'inline_fields' => [
+        'source', 'requirement_type', 'value', 'tender_ref', 'go_decision', 'survey_date', 'survey_engineer_id',
+        'bid_submitted_on', 'technical_result', 'l1_position', 'final_value', 'loa_number', 'loa_date', 'po_number', 'handover_done',
+    ],
+
+    'sources' => ['GeM', 'CPPP', 'State e-tender', 'PSU vendor list', 'Consultant', 'Architect', 'Repeat client', 'Website', 'Referral', 'Walk-in', 'Other'],
+    'requirement_types' => ['VRF / VRV', 'Chiller plant', 'Ducted split', 'AHU / FCU', 'Ventilation', 'Clean room', 'Cold room', 'AMC / service', 'Retrofit', 'Other'],
+    'sectors' => ['Government', 'PSU', 'Defence', 'Healthcare', 'Education', 'Hospitality', 'Commercial', 'Industrial', 'Residential'],
+    'portals' => ['GeM', 'CPPP', 'IREPS', 'DefProc', 'State portal', 'Client portal', 'Offline'],
+    'technical_results' => ['cleared' => 'Cleared', 'not_cleared' => 'Not cleared'],
+    'l1_positions' => ['L1', 'L2', 'L3', 'L4+'],
+    'lost_reasons' => ['Price', 'Technical', 'Tender cancelled', 'No bid', 'Other'],
+    'activity_types' => ['call' => 'Call', 'whatsapp' => 'WhatsApp', 'meeting' => 'Meeting', 'site_visit' => 'Site visit', 'email' => 'Email', 'note' => 'Note'],
+    'outcomes' => ['Connected', 'No answer', 'Call back', 'Interested', 'Sent details', 'Not interested'],
+    'guarantee_modes' => ['DD', 'BG', 'Online', 'FDR', 'Exempt (MSE)'],
+    'units' => ['Nos', 'Set', 'TR', 'Rmt', 'Sqm', 'Kg', 'Lot', 'Job'],
+    'quote_sections' => ['Outdoor units', 'Indoor units', 'Ducting', 'Piping', 'Insulation', 'Grilles & diffusers', 'Electrical', 'Controls', 'Installation', 'General'],
+
+    // mmb, 11 Dec 2026: approvals go to the director (admin has the same power).
+    // ASSUMPTION (B9): a quote needs approval if discount > 10% or total > ₹50 lakh.
+    'approval' => [
+        'max_discount_pct' => 10,
+        'max_total' => 50_00_000,
+        'min_margin_pct' => 12, // warn below this (ASSUMPTION, C6)
+    ],
+
+    'stale_days' => 14,
+    'alert_days' => [30, 15, 7],
+
+    // Admin/director get an emailed code on a new device; trusted for this many days.
+    'login_code_minutes' => 10,
+    'trusted_device_days' => 30,
+    'idle_timeout_minutes' => (int) env('CRM_IDLE_TIMEOUT', 30), // ASSUMPTION (E7)
+];
