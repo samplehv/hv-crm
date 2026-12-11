@@ -11,17 +11,24 @@
     <meta name="robots" content="noindex, nofollow">
     <title>@yield('title', 'My Day') · HV CRM</title>
     <link rel="icon" href="{{ asset('favicon.png') }}">
-    <link rel="stylesheet" href="{{ asset('css/app.css') }}?v=8">
-    <script src="{{ asset('js/app.js') }}?v=8" defer></script>
+    <link rel="stylesheet" href="{{ asset('css/app.css') }}?v=9">
+    <script src="{{ asset('js/app.js') }}?v=9" defer></script>
 </head>
-<body data-idle="{{ config('crm.idle_timeout_minutes') }}" class="@yield('bodyclass')">
+<body data-idle="{{ config('crm.idle_timeout_minutes') }}" class="@yield('bodyclass')"@can('create', App\Models\Project::class) data-new="{{ route('projects.create') }}"@endcan>
 <a class="skip" href="#main">Skip to content</a>
 <header class="topbar">
     <div class="topbar-in">
         <a class="brand" href="{{ route('dashboard') }}"><img src="{{ asset('img/hv-mark.png') }}" alt="">HV CRM</a>
         <form class="topsearch" action="{{ route('search') }}" method="post" role="search">@csrf
             <label class="sr-only" for="q-top">Search</label>
-            <input id="q-top" type="search" name="q" placeholder="Search projects, clients, contacts…" value="{{ request()->isMethod('post') ? request()->post('q') : '' }}">
+            <input id="q-top" type="search" name="q" placeholder="Search projects, clients, contacts…  ( / )" autocomplete="off" aria-describedby="recents" value="{{ request()->isMethod('post') ? request()->post('q') : '' }}">
+            @php $recent = App\Support\Recent::items($u); @endphp
+            @if ($recent)
+            <div class="recents" id="recents" hidden>
+                <div class="h">Recently viewed</div>
+                @foreach ($recent as $ri)<a href="{{ $ri['url'] }}"><span class="t">{{ $ri['type'] }}</span>{{ $ri['label'] }}</a>@endforeach
+            </div>
+            @endif
         </form>
         <div class="top-right">
             @if ($u->branch && ! $u->isSuper())<span class="badge-view hide-sm">{{ $u->branch->name }} branch</span>@endif
@@ -120,6 +127,21 @@
         </div>
     </details>
 </nav>
+
+@if (session('next_step'))
+<dialog id="dlg-next" aria-labelledby="next-h" data-autoopen>
+    <h2 id="next-h">What's next for {{ session('next_step')['name'] }}?</h2>
+    <p class="muted small">Nothing else is planned on this project. Add the next follow-up so it doesn't go quiet.</p>
+    <form method="post" action="{{ route('tasks.store') }}">@csrf
+        <input type="hidden" name="project_id" value="{{ session('next_step')['id'] }}">
+        <div class="field"><label for="next-title">Next step</label><input id="next-title" name="title" maxlength="200" required value="Follow up"></div>
+        <div class="field"><label for="next-due">When</label><input id="next-due" type="date" name="due_on" value="{{ today()->addDays(3)->format('Y-m-d') }}"></div>
+        <div class="btnrow"><button class="btn" type="button" data-close>Not now</button><button class="btn primary" type="submit">Add follow-up</button></div>
+    </form>
+</dialog>
+@endif
+
+<dialog id="dlg-peek" class="sheet" aria-labelledby="peek-h"><div class="peek-body"></div></dialog>
 
 <dialog id="dlg-idle" aria-labelledby="idle-h">
     <h2 id="idle-h">Still there?</h2>

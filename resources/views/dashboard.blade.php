@@ -28,7 +28,7 @@
         </svg>
     </div>
     <div class="grid g4 g2-inner">
-        <a class="card stat" href="{{ route('projects.index', ['view' => 'open']) }}"><div class="k">Commit</div><div class="v">@moneyShort($commit)</div><div class="s">L1 / LOA / negotiation</div></a>
+        <a class="card stat" href="{{ auth()->user()->hasPerm('reports.view') ? route('reports.forecast') : route('projects.index', ['view' => 'open']) }}"><div class="k">Commit</div><div class="v">@moneyShort($commit)</div><div class="s">Forecast: Commit</div></a>
         <a class="card stat" href="{{ route('projects.index', ['view' => 'won']) }}"><div class="k">Won this month</div><div class="v">@moneyShort($wonValue)</div><div class="s">{{ $wonCount }} {{ Str::plural('project', $wonCount) }}</div></a>
         <a class="card stat" href="{{ route('projects.index', ['view' => 'week']) }}"><div class="k">Bids due in 7 days</div><div class="v">{{ $bids->count() }}</div><div class="s">Open tenders</div></a>
         <a class="card stat" href="{{ route('projects.index', ['view' => 'stale']) }}"><div class="k">No activity 14 d</div><div class="v">{{ $stale->count() }}</div><div class="s">Needs a follow-up</div></a>

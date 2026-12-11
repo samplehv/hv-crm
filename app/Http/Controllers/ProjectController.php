@@ -13,8 +13,12 @@ use App\Support\Audit;
 use App\Support\AutoAssign;
 use App\Support\History;
 use App\Support\People;
+use App\Support\Recent;
+use App\Models\SavedView;
+use App\Models\Task;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -24,21 +28,25 @@ class ProjectController extends Controller
     {
         $user = $request->user();
         $filters = $request->validate([
-            'view' => ['nullable', Rule::in(['open', 'mine', 'week', 'stale', 'won', 'lost', 'all'])],
+            'view' => ['nullable', Rule::in(['open', 'mine', 'week', 'stale', 'nostep', 'won', 'lost', 'all'])],
             'pipeline' => ['nullable', Rule::in(array_keys(config('crm.pipelines')))],
             'stage' => ['nullable', 'string', 'max:30'],
             'owner' => ['nullable', 'integer'],
             'q' => ['nullable', 'string', 'max:100'],
             'layout' => ['nullable', Rule::in(['list', 'board'])],
+            'select' => ['nullable', 'boolean'],
         ]);
         $view = $filters['view'] ?? ($user->scope() === 'own' ? 'mine' : 'open');
 
-        $q = Project::visibleTo($user)->with(['client', 'owner']);
+        $q = Project::visibleTo($user)->with(['client', 'owner'])
+            ->withMin(['tasks as next_due' => fn ($t) => $t->whereNull('done_at')], 'due_on')
+            ->withCount(['tasks as open_tasks' => fn ($t) => $t->whereNull('done_at')]);
         match ($view) {
             'open' => $q->whereNotIn('stage', ['won', 'lost']),
             'mine' => $q->where('owner_id', $user->id)->whereNotIn('stage', ['won', 'lost']),
             'week' => $q->whereNotIn('stage', ['won', 'lost'])->whereBetween('bid_due', [today(), today()->addDays(7)]),
             'stale' => $q->whereNotIn('stage', ['won', 'lost'])->where(fn ($w) => $w->where('last_activity_at', '<', now()->subDays(config('crm.stale_days')))->orWhereNull('last_activity_at')),
+            'nostep' => $q->whereNotIn('stage', ['won', 'lost'])->whereDoesntHave('tasks', fn ($t) => $t->whereNull('done_at')),
             'won' => $q->where('stage', 'won'),
             'lost' => $q->where('stage', 'lost'),
             default => $q,
@@ -58,6 +66,7 @@ class ProjectController extends Controller
                 ->orWhereIn('client_id', Client::visibleTo($user)->where('name', 'like', $term)->select('id')));
         }
         $layout = $filters['layout'] ?? 'list';
+        $select = $layout === 'list' && ! empty($filters['select']) && $user->hasPerm('projects.reassign');
         $count = (clone $q)->count();
         $sum = (int) (clone $q)->sum(DB::raw('coalesce(final_value, value)'));
         $projects = $layout === 'board'
@@ -67,6 +76,8 @@ class ProjectController extends Controller
         return view('projects.index', [
             'projects' => $projects, 'view' => $view, 'filters' => $filters, 'layout' => $layout,
             'owners' => People::assignable($user),
+            'select' => $select,
+            'savedViews' => SavedView::where('user_id', $user->id)->orderBy('name')->get(),
             'sum' => $sum,
             'count' => $count,
         ]);
@@ -122,6 +133,7 @@ class ProjectController extends Controller
     public function show(Request $request, Project $project)
     {
         $this->authorize('view', $project);
+        Recent::push($project);
         $project->load(['client', 'contact', 'consultant', 'owner', 'branch', 'surveyEngineer', 'winningCompetitor', 'shares.user', 'guarantees']);
         $user = $request->user();
         $target = $request->query('to');
@@ -211,6 +223,23 @@ class ProjectController extends Controller
     public function stage(Request $request, Project $project)
     {
         $this->authorize('update', $project);
+        if ($request->boolean('from_board')) {
+            // Dropped on the board: if the move needs anything, open the project's checklist instead.
+            try {
+                return $this->changeStage($request, $project);
+            } catch (ValidationException $e) {
+                $to = $request->input('stage');
+                $to = is_string($to) && array_key_exists($to, $project->stages()) ? $to : null;
+
+                return redirect()->route('projects.show', array_filter([$project, 'to' => $to]))->withErrors($e->errors());
+            }
+        }
+
+        return $this->changeStage($request, $project);
+    }
+
+    private function changeStage(Request $request, Project $project)
+    {
         $data = $request->validate([
             'stage' => ['required', Rule::in(array_keys($project->stages()))],
             'note' => ['nullable', 'string', 'max:1000'],
@@ -231,6 +260,70 @@ class ProjectController extends Controller
         $this->moveTo($project, $data['stage'], $data['note'] ?? null);
 
         return redirect()->route('projects.show', $project)->with('status', 'Moved to '.$project->stageLabel().'.');
+    }
+
+    /** Quick view for the side panel on the Projects list and board. */
+    public function peek(Request $request, Project $project)
+    {
+        $this->authorize('view', $project);
+        $project->load(['client:id,name', 'contact:id,name,designation', 'owner:id,name']);
+
+        return view('projects.peek', [
+            'p' => $project,
+            'activities' => $project->activities()->with('user:id,name')->limit(3)->get(),
+            'tasks' => $project->tasks()->whereNull('done_at')->with('assignee:id,name')->orderByRaw('due_on is null')->orderBy('due_on')->limit(3)->get(),
+        ]);
+    }
+
+    /** Managers: reassign many projects, or add the same follow-up to each. */
+    public function bulk(Request $request)
+    {
+        $user = $request->user();
+        abort_unless($user->hasPerm('projects.reassign'), 403);
+        $data = $request->validate([
+            'ids' => ['required', 'array', 'min:1', 'max:100'],
+            'ids.*' => ['integer'],
+            'action' => ['required', Rule::in(['reassign', 'task'])],
+            'owner_id' => ['required_if:action,reassign', 'nullable', 'integer'],
+            'title' => ['required_if:action,task', 'nullable', 'string', 'max:200'],
+            'due_on' => ['nullable', 'date'],
+        ]);
+        if ($data['action'] === 'reassign') {
+            $this->assertAssignable($user, (int) $data['owner_id'], 'owner_id');
+        }
+        $projects = Project::visibleTo($user)->whereKey($data['ids'])->get();
+        $done = 0;
+        DB::transaction(function () use ($projects, $data, $user, &$done) {
+            foreach ($projects as $p) {
+                if ($data['action'] === 'reassign') {
+                    if (! $user->can('reassign', $p) || $p->owner_id === (int) $data['owner_id']) {
+                        continue;
+                    }
+                    $this->assignOwner($p, $user, (int) $data['owner_id']);
+                    $p->save();
+                    History::record($p);
+                    Audit::log('project.updated', $p, ['fields' => ['owner_id', 'branch_id'], 'bulk' => true]);
+                    if ($p->owner_id !== $user->id) {
+                        Alerts::assigned($p);
+                    }
+                } else {
+                    if (! $user->can('update', $p)) {
+                        continue;
+                    }
+                    $t = new Task(['title' => $data['title'], 'due_on' => $data['due_on'] ?? null]);
+                    $t->project_id = $p->id;
+                    $t->branch_id = $p->branch_id;
+                    $t->assignee_id = $p->owner_id;
+                    $t->created_by = $user->id;
+                    $t->save();
+                }
+                $done++;
+            }
+        });
+        $skipped = count($data['ids']) - $done;
+
+        return redirect()->route('projects.index', ['layout' => 'list', 'select' => 1])
+            ->with('status', ($data['action'] === 'reassign' ? "Reassigned $done" : "Added a task to $done").' '.Str::plural('project', $done).'.'.($skipped ? " $skipped skipped." : ''));
     }
 
     public function lost(Request $request, Project $project)

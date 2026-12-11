@@ -1,5 +1,6 @@
 // HV CRM — small progressive enhancements. Everything works without JS;
-// this file only adds dialogs, auto-submit, GPS check-in and the "log this call?" prompt.
+// this file only adds dialogs, auto-submit, GPS check-in, the "log this call?" prompt,
+// quick view, board drag-and-drop, recently viewed and keyboard shortcuts.
 // No inline scripts are allowed (CSP script-src 'self').
 (function () {
   'use strict';
@@ -143,6 +144,88 @@
     }
     el.addEventListener('input', fmt); fmt();
   });
+
+  // Dialogs that open themselves after a redirect: <dialog data-autoopen>
+  $all('dialog[data-autoopen]').forEach(function (d) { if (d.showModal) { d.showModal(); var f = $('input:not([type=hidden])', d); if (f) f.focus(); } });
+
+  // Recently viewed under the top search box: shown while the box is focused and empty.
+  var qTop = document.getElementById('q-top'); var recents = document.getElementById('recents');
+  if (qTop && recents) {
+    var sync = function () { recents.hidden = !(document.activeElement === qTop && qTop.value === ''); };
+    qTop.addEventListener('focus', sync); qTop.addEventListener('input', sync);
+    qTop.addEventListener('blur', function () { setTimeout(function () { if (!recents.contains(document.activeElement)) recents.hidden = true; }, 150); });
+    qTop.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowDown' && !recents.hidden) { e.preventDefault(); var a = $('a', recents); if (a) a.focus(); }
+      if (e.key === 'Escape') { recents.hidden = true; }
+    });
+  }
+
+  // Keyboard shortcuts: "/" search, "n" new project. Ignored while typing.
+  document.addEventListener('keydown', function (e) {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
+    var t = e.target; var tag = t && t.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (t && t.isContentEditable) || $('dialog[open]')) return;
+    if (e.key === '/' && qTop && qTop.offsetParent !== null) { e.preventDefault(); qTop.focus(); }
+    else if (e.key === 'n' && document.body.dataset.new) { location.href = document.body.dataset.new; }
+  });
+
+  // Quick view: a click on a project card on a wide screen opens a side panel.
+  // Ctrl/Cmd-click, middle-click and phones open the project as usual.
+  var peek = document.getElementById('dlg-peek');
+  if (peek && peek.showModal) {
+    document.addEventListener('click', function (e) {
+      var card = e.target.closest('a[data-peek]');
+      if (!card || e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0 || window.innerWidth < 900) return;
+      e.preventDefault();
+      var body = $('.peek-body', peek);
+      body.textContent = 'Loading…';
+      peek.showModal();
+      fetch(card.getAttribute('data-peek'), { headers: { 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' })
+        .then(function (r) { if (!r.ok) throw new Error(); return r.text(); })
+        .then(function (html) { body.innerHTML = html; })
+        .catch(function () { location.href = card.href; });
+    });
+    peek.addEventListener('click', function (e) { if (e.target === peek) peek.close(); });
+  }
+
+  // Board: drag a card to another stage. The server opens the checklist if the stage needs anything.
+  var dragged = null;
+  document.addEventListener('dragstart', function (e) {
+    var card = e.target.closest && e.target.closest('[data-move]');
+    if (!card) return;
+    dragged = card; card.classList.add('dragging');
+    e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', card.href);
+  });
+  document.addEventListener('dragend', function () {
+    if (dragged) dragged.classList.remove('dragging');
+    dragged = null; $all('.col.drop').forEach(function (c) { c.classList.remove('drop'); });
+  });
+  $all('.col[data-stage]').forEach(function (col) {
+    col.addEventListener('dragover', function (e) { if (dragged && !col.contains(dragged)) { e.preventDefault(); col.classList.add('drop'); } });
+    col.addEventListener('dragleave', function (e) { if (!col.contains(e.relatedTarget)) col.classList.remove('drop'); });
+    col.addEventListener('drop', function (e) {
+      if (!dragged || col.contains(dragged)) return;
+      e.preventDefault();
+      var token = $('input[name=_token]');
+      var f = document.createElement('form'); f.method = 'post'; f.action = dragged.getAttribute('data-move');
+      [['_token', token ? token.value : ''], ['stage', col.getAttribute('data-stage')], ['from_board', '1']].forEach(function (kv) {
+        var i = document.createElement('input'); i.type = 'hidden'; i.name = kv[0]; i.value = kv[1]; f.appendChild(i);
+      });
+      col.appendChild(dragged); document.body.appendChild(f); f.submit();
+    });
+  });
+
+  // Bulk actions: show only the fields the chosen action needs.
+  var bAct = document.getElementById('b-act');
+  if (bAct) {
+    var bSync = function () {
+      var re = bAct.value === 'reassign';
+      document.getElementById('b-owner').closest('.field').hidden = !re;
+      document.getElementById('b-title').closest('.field').hidden = re;
+      document.getElementById('b-due').closest('.field').hidden = re;
+    };
+    bAct.addEventListener('change', bSync); bSync();
+  }
 
   // Idle warning two minutes before the server signs the person out.
   var idleMin = parseInt(document.body.getAttribute('data-idle') || '0', 10);

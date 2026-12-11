@@ -54,6 +54,7 @@ class ContactController extends Controller
     public function show(Request $request, Contact $contact)
     {
         $this->authorize('view', $contact);
+        \App\Support\Recent::push($contact);
         if ($contact->erased_at) {
             abort(404);
         }

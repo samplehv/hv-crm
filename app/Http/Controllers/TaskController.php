@@ -63,7 +63,13 @@ class TaskController extends Controller
     {
         $this->authorize('update', $task);
         $task->forceFill(['done_at' => $task->done_at ? null : now()])->save();
+        $back = back()->with('status', $task->done_at ? 'Task done.' : 'Task reopened.');
+        // Nothing left planned on this project? Ask for the next follow-up.
+        $p = $task->done_at ? $task->project : null;
+        if ($p && $p->isOpen() && $request->user()->can('update', $p) && ! $p->tasks()->whereNull('done_at')->exists()) {
+            $back->with('next_step', ['id' => $p->id, 'name' => $p->name]);
+        }
 
-        return back()->with('status', $task->done_at ? 'Task done.' : 'Task reopened.');
+        return $back;
     }
 }

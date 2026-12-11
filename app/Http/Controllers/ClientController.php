@@ -51,6 +51,7 @@ class ClientController extends Controller
     public function show(Request $request, Client $client)
     {
         $this->authorize('view', $client);
+        \App\Support\Recent::push($client);
         $user = $request->user();
         $projects = $client->type === 'consultant' ? $client->specified() : ($client->type === 'competitor' ? $client->wins() : $client->projects());
         $projects = $projects->visibleTo($user)->with('owner:id,name')->latest()->get();

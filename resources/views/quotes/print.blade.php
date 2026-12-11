@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en-IN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Quotation {{ $q->label() }} · HV CRM</title><link rel="stylesheet" href="{{ asset('css/app.css') }}?v=8"></head>
+<title>Quotation {{ $q->label() }} · HV CRM</title><link rel="stylesheet" href="{{ asset('css/app.css') }}?v=9"></head>
 <body><main>
 <div class="print">
     <div class="head">

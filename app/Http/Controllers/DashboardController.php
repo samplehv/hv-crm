@@ -21,7 +21,9 @@ class DashboardController extends Controller
             ->where('assignee_id', $user->id)->where('due_on', '<=', today())->orderBy('due_on')->limit(12)->get();
 
         $pipeline = (int) (clone $open)->sum(DB::raw('coalesce(final_value, value)'));
-        $commit = (int) (clone $open)->whereIn('stage', ['l1', 'loa', 'negotiation'])->sum(DB::raw('coalesce(final_value, value)'));
+        // Same rule as the Forecast report: stage probability, unless the owner chose a category.
+        $commit = (int) (clone $open)->get(['id', 'pipeline', 'stage', 'value', 'final_value', 'forecast_override'])
+            ->filter(fn ($p) => $p->forecast() === 'Commit')->sum(fn ($p) => (int) ($p->final_value ?? $p->value ?? 0));
         $wonMonth = Project::visibleTo($user)->where('stage', 'won')->where('closed_at', '>=', now()->startOfMonth());
 
         // Pipeline trend: open value created per week over the last 8 weeks (sparkline).

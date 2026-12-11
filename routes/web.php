@@ -17,6 +17,7 @@ use App\Http\Controllers\ImportController;
 use App\Http\Controllers\QuickLogController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SearchController;
+use App\Http\Controllers\SavedViewController;
 use App\Http\Controllers\TargetController;
 use App\Http\Controllers\TaskController;
 use Illuminate\Support\Facades\Route;
@@ -44,8 +45,12 @@ Route::middleware(['auth', 'crm', 'throttle:app'])->group(function () {
 
     Route::get('/projects', [ProjectController::class, 'index'])->name('projects.index');
     Route::get('/projects/create', [ProjectController::class, 'create'])->name('projects.create');
+    Route::post('/projects/bulk', [ProjectController::class, 'bulk'])->name('projects.bulk');
+    Route::post('/projects/views', [SavedViewController::class, 'store'])->name('views.store');
+    Route::delete('/projects/views/{savedView}', [SavedViewController::class, 'destroy'])->name('views.destroy');
     Route::post('/projects', [ProjectController::class, 'store'])->name('projects.store');
     Route::get('/projects/{project}', [ProjectController::class, 'show'])->name('projects.show');
+    Route::get('/projects/{project}/peek', [ProjectController::class, 'peek'])->name('projects.peek');
     Route::get('/projects/{project}/edit', [ProjectController::class, 'edit'])->name('projects.edit');
     Route::put('/projects/{project}', [ProjectController::class, 'update'])->name('projects.update');
     Route::delete('/projects/{project}', [ProjectController::class, 'destroy'])->name('projects.destroy');

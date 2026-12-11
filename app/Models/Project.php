@@ -112,6 +112,38 @@ class Project extends Model
         return $this->stage === 'lost' ? 0 : ($this->stages()[$this->stage]['p'] ?? 0);
     }
 
+    /**
+     * Next-step status for the dot on cards: overdue, today, planned, undated or none.
+     * Uses next_due / open_tasks from the list query when loaded.
+     *
+     * @return array{state: string, label: string}|null null for closed projects
+     */
+    public function nextStep(): ?array
+    {
+        if (! $this->isOpen()) {
+            return null;
+        }
+        $open = $this->open_tasks ?? $this->tasks()->whereNull('done_at')->count();
+        $due = array_key_exists('next_due', $this->attributes)
+            ? $this->attributes['next_due']
+            : $this->tasks()->whereNull('done_at')->min('due_on');
+        if (! $open) {
+            return ['state' => 'none', 'label' => 'No next step planned'];
+        }
+        if (! $due) {
+            return ['state' => 'planned', 'label' => 'Next step planned, no date'];
+        }
+        $d = \Illuminate\Support\Carbon::parse($due)->startOfDay();
+        if ($d->lt(today())) {
+            return ['state' => 'overdue', 'label' => 'Next step overdue since '.$d->format('d M')];
+        }
+        if ($d->isToday()) {
+            return ['state' => 'today', 'label' => 'Next step due today'];
+        }
+
+        return ['state' => 'planned', 'label' => 'Next step on '.$d->format('d M')];
+    }
+
     public function forecast(): string
     {
         if ($this->stage === 'won') {

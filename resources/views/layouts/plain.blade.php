@@ -6,8 +6,8 @@
     <meta name="robots" content="noindex, nofollow">
     <title>@yield('title') · HV CRM</title>
     <link rel="icon" href="{{ asset('favicon.png') }}">
-    <link rel="stylesheet" href="{{ asset('css/app.css') }}?v=8">
-    <script src="{{ asset('js/app.js') }}?v=8" defer></script>
+    <link rel="stylesheet" href="{{ asset('css/app.css') }}?v=9">
+    <script src="{{ asset('js/app.js') }}?v=9" defer></script>
 </head>
 <body>
 <main class="auth" id="main">
