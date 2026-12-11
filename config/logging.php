@@ -69,7 +69,8 @@ return [
             'driver' => 'daily',
             'path' => storage_path('logs/laravel.log'),
             'level' => env('LOG_LEVEL', 'debug'),
-            'max_files' => env('LOG_DAILY_DAYS', 14),
+            // CERT-In Directions (April 2022): keep logs 180 days, stored in India (F-32).
+            'max_files' => env('LOG_DAILY_DAYS', 180),
             'replace_placeholders' => true,
         ],
 

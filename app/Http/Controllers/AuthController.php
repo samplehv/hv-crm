@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Support\Audit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
@@ -69,7 +70,10 @@ class AuthController extends Controller
             return redirect()->route('login.code');
         }
 
-        return $this->finish($request, $user, 'password');
+        // Only a super arriving here has passed the second step (trusted device).
+        // Others signed in with a password alone, so a later promotion to
+        // admin/director still has to go through the email code (F-27).
+        return $this->finish($request, $user, $user->needsLoginCode() ? 'trusted_device' : 'password');
     }
 
     public function showCode(Request $request)
@@ -90,20 +94,33 @@ class AuthController extends Controller
         }
         $data = $request->validate(['code' => ['required', 'digits:6'], 'trust' => ['nullable', 'boolean']]);
 
-        $code = LoginCode::where('user_id', $user->id)->whereNull('used_at')
-            ->where('expires_at', '>', now())->latest('id')->first();
+        // Lock the code row so parallel posts can't race past the attempt cap
+        // or spend one valid code twice (F-28).
+        $result = DB::transaction(function () use ($user, $data) {
+            $code = LoginCode::where('user_id', $user->id)->whereNull('used_at')
+                ->where('expires_at', '>', now())->latest('id')->lockForUpdate()->first();
+            if (! $code || $code->attempts >= 5) {
+                return 'expired';
+            }
+            if (! Hash::check($data['code'], $code->code_hash)) {
+                $code->increment('attempts');
 
-        if (! $code || $code->attempts >= 5) {
+                return 'wrong';
+            }
+            $used = LoginCode::whereKey($code->id)->whereNull('used_at')->update(['used_at' => now()]);
+
+            return $used === 1 ? 'ok' : 'expired';
+        });
+
+        if ($result === 'expired') {
             return back()->withErrors(['code' => 'This code has expired. Send a new one.']);
         }
-        if (! Hash::check($data['code'], $code->code_hash)) {
-            $code->increment('attempts');
+        if ($result === 'wrong') {
             Audit::log('auth.code_failed', null, [], $user->id);
 
             return back()->withErrors(['code' => 'That code is not right. Check the latest email.']);
         }
 
-        $code->forceFill(['used_at' => now()])->save();
         $response = $this->finish($request, $user, 'email_code');
 
         if ($request->boolean('trust')) {
@@ -168,7 +185,9 @@ class AuthController extends Controller
 
     private function finish(Request $request, User $user, string $method)
     {
-        $request->session()->put('second_step_passed', true);
+        if ($method !== 'password') {
+            $request->session()->put('second_step_passed', true);
+        }
         $request->session()->regenerate();
         $user->forceFill(['last_login_at' => now()])->save();
         Audit::log('auth.sign_in', null, ['method' => $method], $user->id);

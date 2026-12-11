@@ -96,7 +96,18 @@ The monthly report is still a print-friendly page (Save as PDF); quotes use domp
 `DB_CONNECTION=pgsql` (managed PostgreSQL; the audit-log trigger is created
 for Postgres too), `MAIL_MAILER=ses`, a real `MAIL_FROM_ADDRESS`, never run the
 seeder, nightly backups, `composer install --no-dev --optimize-autoloader`,
-`php artisan config:cache route:cache view:cache`. Before go-live, run free checks: an OWASP ZAP
+`php artisan config:cache route:cache view:cache`.
+Also: `AWS_DEFAULT_REGION=ap-south-1`, `CRM_DOCUMENTS_DISK=s3` (private bucket in
+Mumbai), `DB_SSLMODE=verify-full` with `DB_SSLROOTCERT` set to the RDS CA bundle,
+the `CRM_COMPANY_*` letterhead values and `CRM_GRIEVANCE_*` for the privacy page.
+
+**CERT-In Directions (April 2022):** keep logs for 180 days on storage in India
+(`LOG_CHANNEL=daily`, `LOG_DAILY_DAYS=180`, plus CloudWatch retention of 180 days if
+logs are shipped there); keep server clocks synced to NTP (Amazon Time Sync, IST
+shown in the app); report cyber incidents to CERT-In within 6 hours of noticing
+them (incident@cert-in.org.in). Name who at HV does this before go-live.
+
+Before go-live, run free checks: an OWASP ZAP
 baseline scan, SSL Labs and Mozilla Observatory, and `composer audit`. A VAPT by
 a CERT-In empanelled firm is recommended but not legally required for an
 internal CRM; it is HV's call and cost (for example if a PSU client asks). At handover everything moves to HV's own AWS

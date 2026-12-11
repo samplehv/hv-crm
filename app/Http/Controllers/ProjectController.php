@@ -295,7 +295,7 @@ class ProjectController extends Controller
         if ($data['action'] === 'reassign') {
             $this->assertAssignable($user, (int) $data['owner_id'], 'owner_id');
         }
-        $projects = Project::visibleTo($user)->whereKey($data['ids'])->get();
+        $projects = Project::visibleTo($user)->whereKey($data['ids'])->when($data['action'] === 'task', fn ($q) => $q->with('owner:id,is_active'))->get();
         $done = 0;
         DB::transaction(function () use ($projects, $data, $user, &$done) {
             foreach ($projects as $p) {
@@ -317,13 +317,17 @@ class ProjectController extends Controller
                     $t = new Task(['title' => $data['title'], 'due_on' => $data['due_on'] ?? null]);
                     $t->project_id = $p->id;
                     $t->branch_id = $p->branch_id;
-                    $t->assignee_id = $p->owner_id;
+                    // A deactivated owner can't act on it, so it lands with the manager (F-30).
+                    $t->assignee_id = $p->owner?->is_active ? $p->owner_id : $user->id;
                     $t->created_by = $user->id;
                     $t->save();
                 }
                 $done++;
             }
         });
+        if ($data['action'] === 'task' && $done > 0) {
+            Audit::log('task.bulk_created', null, ['count' => $done, 'project_ids' => $projects->pluck('id')->all()]);
+        }
         $skipped = count($data['ids']) - $done;
 
         return redirect()->route('projects.index', ['layout' => 'list', 'select' => 1])

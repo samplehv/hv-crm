@@ -169,6 +169,12 @@ return [
         'quote_terms' => "Prices are ex-works unless stated. GST extra as shown.\nPayment: as agreed in the order.\nDelivery: 4 to 6 weeks from a clear order and advance.\nWarranty: as per manufacturer, from the date of commissioning.",
     ],
 
+    // DPDP notice (privacy page). Placeholders until HV names its grievance officer.
+    'privacy' => [
+        'grievance_officer' => env('CRM_GRIEVANCE_OFFICER', '[Grievance officer name, to be confirmed by HV]'),
+        'grievance_email' => env('CRM_GRIEVANCE_EMAIL', '[grievance email, to be confirmed by HV]'),
+    ],
+
     'states' => ['Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chhattisgarh', 'Delhi', 'Goa', 'Gujarat', 'Haryana', 'Himachal Pradesh', 'Jammu and Kashmir', 'Jharkhand', 'Karnataka', 'Kerala', 'Ladakh', 'Madhya Pradesh', 'Maharashtra', 'Manipur', 'Meghalaya', 'Mizoram', 'Nagaland', 'Odisha', 'Puducherry', 'Punjab', 'Rajasthan', 'Sikkim', 'Tamil Nadu', 'Telangana', 'Tripura', 'Uttar Pradesh', 'Uttarakhand', 'West Bengal', 'Andaman and Nicobar Islands', 'Chandigarh', 'Dadra and Nagar Haveli and Daman and Diu', 'Lakshadweep'],
 
     // After-sales. ASSUMPTION (K-questions): response targets by priority, AMC reminder days.

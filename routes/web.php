@@ -164,6 +164,7 @@ Route::middleware(['auth', 'crm', 'throttle:app'])->group(function () {
         Route::get('/duplicates', [Admin\DuplicateController::class, 'index'])->name('duplicates.index');
         Route::get('/data-requests', [Admin\DataRequestController::class, 'index'])->name('data.index');
         Route::post('/data-requests', [Admin\DataRequestController::class, 'store'])->name('data.store');
+        Route::post('/data-requests/export/{contact}', [Admin\DataRequestController::class, 'export'])->middleware('throttle:export')->name('data.export');
         Route::post('/data-requests/{dataRequest}/close', [Admin\DataRequestController::class, 'close'])->name('data.close');
     });
 });

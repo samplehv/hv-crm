@@ -32,6 +32,7 @@
             <form method="post" action="{{ route('contacts.withdraw', $c) }}" class="mt" data-confirm="Record that {{ $c->name }} withdrew consent? Calls, WhatsApp and email will be turned off.">@csrf<button class="btn sm" type="submit">Record consent withdrawal</button></form>
             @endif
             @if ($canErase)
+            <form method="post" action="{{ route('admin.data.export', $c) }}" class="mt">@csrf<button class="btn sm" type="submit">Export this person's data</button></form>
             <details class="mt"><summary class="btn sm danger">Erase personal data</summary>
                 <form method="post" action="{{ route('contacts.erase', $c) }}" class="mt">@csrf
                     <p class="small muted">Wipes name, phone, email and call notes. A blank record stays so the erasure is provable. This cannot be undone.</p>

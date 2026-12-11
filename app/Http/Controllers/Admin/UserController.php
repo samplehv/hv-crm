@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Branch;
+use App\Models\LoginCode;
 use App\Models\TrustedDevice;
 use App\Models\User;
 use App\Support\Audit;
@@ -30,6 +31,7 @@ class UserController extends Controller
 
     public function store(Request $request)
     {
+        $this->normaliseEmail($request);
         $data = $request->validate($this->rules() + [
             'email' => ['required', 'email:rfc', 'max:190', 'unique:users,email'],
             'password' => ['required', 'confirmed', self::passwordRule()],
@@ -49,6 +51,7 @@ class UserController extends Controller
 
     public function update(Request $request, User $user)
     {
+        $this->normaliseEmail($request);
         $data = $request->validate($this->rules() + [
             'email' => ['required', 'email:rfc', 'max:190', Rule::unique('users', 'email')->ignore($user->id)],
         ]);
@@ -61,8 +64,12 @@ class UserController extends Controller
             $this->applyAccess($user, $data, $request);
             $this->keepOneSuper($user);
             $user->save();
-            if (! $user->is_active) {
-                DB::table('sessions')->where('user_id', $user->id)->delete();
+            // Any change to role, branch or active state signs them out everywhere
+            // and voids pending codes, so new rights start from a fresh sign-in;
+            // a role change or deactivation also drops trusted devices (F-27).
+            $roleChanged = $user->role !== $before['role'];
+            if ($roleChanged || (string) $user->branch_id !== (string) $before['branch_id'] || $user->is_active !== $before['active']) {
+                $this->signOutEverywhere($user, $roleChanged || ! $user->is_active);
             }
             Audit::log('user.updated', $user, ['before' => $before, 'after' => ['role' => $user->role, 'branch_id' => $user->branch_id, 'active' => $user->is_active]]);
         });
@@ -74,7 +81,7 @@ class UserController extends Controller
     {
         $data = $request->validate(['password' => ['required', 'confirmed', self::passwordRule()]]);
         $user->forceFill(['password' => $data['password'], 'remember_token' => null])->save();
-        DB::table('sessions')->where('user_id', $user->id)->delete();
+        $this->signOutEverywhere($user, true);
         Audit::log('user.password_reset', $user);
 
         return back()->with('status', 'Password changed and all their sessions signed out. Share the new password in person or by phone, never by email.');
@@ -86,6 +93,24 @@ class UserController extends Controller
         Audit::log('user.devices_cleared', $user);
 
         return back()->with('status', 'Trusted devices cleared. They will need an email code next time.');
+    }
+
+    private function normaliseEmail(Request $request): void
+    {
+        // Lower-case before the unique check, so a mixed-case duplicate is caught
+        // by validation and not by the database index (F-28).
+        if ($request->has('email')) {
+            $request->merge(['email' => mb_strtolower(trim((string) $request->input('email')))]);
+        }
+    }
+
+    private function signOutEverywhere(User $user, bool $dropDevices): void
+    {
+        DB::table('sessions')->where('user_id', $user->id)->delete();
+        LoginCode::where('user_id', $user->id)->whereNull('used_at')->update(['used_at' => now()]);
+        if ($dropDevices) {
+            TrustedDevice::where('user_id', $user->id)->delete();
+        }
     }
 
     public static function passwordRule(): Password

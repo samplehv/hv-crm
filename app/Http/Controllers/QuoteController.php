@@ -180,6 +180,7 @@ class QuoteController extends Controller
         $quote->status = 'sent';
         $quote->save();
         $this->timeline($quote, $quote->label().' sent to client');
+        Audit::log('quote.sent', $quote);
 
         return back()->with('status', 'Marked as sent.');
     }
@@ -267,7 +268,7 @@ class QuoteController extends Controller
         $this->timeline($quote, $quote->label().' emailed to the client contact');
         Audit::log('quote.emailed', $quote, ['contact_id' => $contact->id, 'cc_sender' => $request->boolean('cc_me')]);
 
-        return redirect()->route('quotes.show', $quote)->with('status', 'Emailed to '.$contact->name.'. Marked as sent.');
+        return redirect()->route('quotes.show', $quote)->with('status', 'Quote emailed and marked as sent.'); // no personal data in toasts (F-31)
     }
 
     private function timeline(Quote $quote, string $text): void

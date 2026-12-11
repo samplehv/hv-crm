@@ -42,6 +42,20 @@ class ProjectPolicy
 
     public function reassign(User $user, Project $project): bool
     {
-        return $this->update($user, $project) && $user->hasPerm('projects.reassign');
+        if (! $user->hasPerm('projects.reassign') || ! $this->update($user, $project)) {
+            return false;
+        }
+        if ($user->isSuper()) {
+            return true;
+        }
+
+        // Edit access through a share is not enough to move someone else's
+        // project: branch-scoped people reassign only in their own branch,
+        // own-scoped people only their own projects (F-29).
+        return match ($user->scope()) {
+            'all' => true,
+            'branch' => $user->branch_id !== null && $project->branch_id === $user->branch_id,
+            default => $project->owner_id === $user->id,
+        };
     }
 }

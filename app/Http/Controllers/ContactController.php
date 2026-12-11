@@ -95,7 +95,8 @@ class ContactController extends Controller
     public function withdraw(Request $request, Contact $contact)
     {
         $this->authorize('update', $contact);
-        $contact->forceFill(['consent_withdrawn_at' => now()])->save();
+        // Withdrawal covers WhatsApp too, so that agreement is cleared (F-31).
+        $contact->forceFill(['consent_withdrawn_at' => now(), 'whatsapp_consent_at' => null, 'whatsapp_consent_by' => null])->save();
         Audit::log('contact.consent_withdrawn', $contact);
 
         return back()->with('status', 'Consent withdrawal recorded. Contact actions are now off.');
