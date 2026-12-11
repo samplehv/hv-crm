@@ -162,4 +162,31 @@ class AuditB2Test extends TestCase
         $this->get(route('contacts.show', $c))->assertOk();
         $this->assertSame(1, \App\Models\AuditLog::where('action', 'contact.viewed')->where('subject_id', $c->id)->count());
     }
+
+    /** F-12: a ₹0 quote can't be submitted; a costed line at ₹0 needs the director. */
+    public function test_zero_value_quote_cannot_be_auto_approved(): void
+    {
+        $q = $this->costedQuote();
+        $id = $q->items->first()->id;
+        $this->as($this->engA)->put(route('quotes.update', $q), ['discount_pct' => 0, 'valid_days' => 30, 'items' => [
+            $id => ['id' => $id, 'section' => 'General', 'unit' => 'Nos', 'gst_pct' => '18', 'description' => 'Cassette unit', 'qty' => 1, 'rate' => 0],
+        ]])->assertRedirect();
+        $this->as($this->engA)->post(route('quotes.submit', $q))->assertSessionHasErrors('items');
+        $this->assertSame('draft', $q->fresh()->status);
+
+        $q2 = $q->fresh('items');
+        $q2->items()->create(['section' => 'General', 'description' => 'Paid line', 'unit' => 'Nos', 'qty' => 1, 'rate' => 100000, 'cost' => 50000, 'gst_pct' => 18, 'position' => 1]);
+        $this->assertContains('Needs director pricing review', $q2->fresh('items')->approvalReasons());
+    }
+
+    /** F-4: proxies come from config (survives config:cache). */
+    public function test_trusted_proxies_come_from_config(): void
+    {
+        config(['crm.trusted_proxies' => '10.0.0.0/8']);
+        $this->withServerVariables(['REMOTE_ADDR' => '10.1.2.3', 'HTTP_X_FORWARDED_FOR' => '203.0.113.9', 'HTTP_X_FORWARDED_PROTO' => 'https'])
+            ->get('http://localhost/login')->assertOk()->assertHeader('Strict-Transport-Security');
+        config(['crm.trusted_proxies' => '']);
+        $res = $this->withServerVariables(['REMOTE_ADDR' => '10.1.2.3', 'HTTP_X_FORWARDED_FOR' => '203.0.113.9', 'HTTP_X_FORWARDED_PROTO' => 'https'])->get('http://localhost/login');
+        $this->assertNull($res->headers->get('Strict-Transport-Security'));
+    }
 }

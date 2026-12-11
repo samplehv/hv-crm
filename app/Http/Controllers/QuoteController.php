@@ -102,6 +102,10 @@ class QuoteController extends Controller
         if ($quote->items->isEmpty()) {
             throw ValidationException::withMessages(['items' => 'Add at least one line first.']);
         }
+        // A ₹0 quote can't be approved automatically or pass the stage gate (F-12).
+        if ($quote->totals()['taxable'] <= 0) {
+            throw ValidationException::withMessages(['items' => 'The quote total is ₹0. Add rates first.']);
+        }
         $reasons = $quote->approvalReasons();
         $quote->submitted_at = now();
         if ($reasons) {

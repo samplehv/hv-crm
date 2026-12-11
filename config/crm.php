@@ -116,5 +116,8 @@ return [
     // Admin/director get an emailed code on a new device; trusted for this many days.
     'login_code_minutes' => 10,
     'trusted_device_days' => 30,
+    // Load balancer IPs/CIDRs, comma-separated (production: the LB subnet). Empty = trust none.
+    'trusted_proxies' => env('TRUSTED_PROXIES', ''),
+
     'idle_timeout_minutes' => (int) env('CRM_IDLE_TIMEOUT', 30), // ASSUMPTION (E7)
 ];

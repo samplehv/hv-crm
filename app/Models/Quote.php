@@ -68,6 +68,11 @@ class Quote extends Model
         }
         // Lines without a cost mean the margin can't be checked, so the director must look.
         $uncosted = $this->items->filter(fn ($i) => $i->rate > 0 && $i->qty > 0 && (int) $i->cost === 0)->count();
+        // A costed line quoted at ₹0 is given away below cost (F-12).
+        $free = $this->items->filter(fn ($i) => $i->qty > 0 && $i->cost > 0 && (int) $i->rate === 0)->count();
+        if ($free > 0) {
+            $r[] = $detail ? $free.' costed line(s) priced at ₹0' : 'Needs director pricing review';
+        }
         if ($uncosted > 0 || ($t['margin_pct'] === null && $t['taxable'] > 0)) {
             $r[] = $detail ? 'Cost missing on '.max(1, $uncosted).' line(s), so margin can\'t be checked' : 'Needs director pricing review';
         } elseif ($t['margin_pct'] !== null && $t['margin_pct'] < $rules['min_margin_pct']) {
