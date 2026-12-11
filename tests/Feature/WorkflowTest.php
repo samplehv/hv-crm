@@ -116,7 +116,7 @@ class WorkflowTest extends TestCase
     public function test_all_main_pages_render_for_each_role(): void
     {
         $pages = [route('dashboard'), route('projects.index'), route('projects.index', ['layout' => 'board']), route('projects.show', $this->projA), route('projects.create'),
-            route('clients.index'), route('contacts.index'), route('tasks.index'), route('approvals'), route('guarantees.index'), route('search')];
+            route('clients.index'), route('contacts.index'), route('tasks.index'), route('approvals'), route('guarantees.index'), route('search'), route('alerts.index'), route('projects.show', [$this->projA, 'tab' => 'documents'])];
         foreach ([$this->admin, $this->director, $this->mgrDelhi, $this->engA] as $u) {
             foreach ($pages as $url) {
                 $this->as($u)->get($url)->assertOk();

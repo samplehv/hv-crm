@@ -39,6 +39,12 @@ Admin and director get a 6-digit sign-in code by email on a new device. On
 your PC no email is sent: the code is written to `storage\logs\laravel.log`
 (search for "sign-in code"). Tick "Trust this device" to skip it for 30 days.
 
+### Alerts on your PC
+Alerts are made by a scheduled job. To see them, either run it once now:
+`php artisan crm:alerts --summary` (the summary email goes to `storage\logs\laravel.log`),
+or leave `php artisan schedule:work` running in a second terminal. In production a cron
+line runs `php artisan schedule:run` every minute.
+
 ### Run the tests
 ```powershell
 php artisan test
@@ -52,6 +58,9 @@ composer audit
 - **Clients:** clients, consultants (projects specified, win rate) and competitors (who beat us).
 - **Contacts:** call / WhatsApp / email buttons, consent and source panel, consent withdrawal, erasure (admin/director).
 - **Reports:** pipeline by stage, lost reasons, win rate by sector, competitors, consultants, pipeline by owner, "what changed this week" for the Monday review, logged Excel (CSV) export.
+- **Alerts (bell icon):** bid due in 3 days, EMD/PBG at 30/15/7/1 days and on the day, no activity for 14 days (escalated to the branch manager after 21), overdue tasks. Urgent ones (bid due within a day, EMD/PBG tomorrow) are emailed at once; the rest arrive in one 9 AM summary email.
+- **Documents:** per-project files (tender, BOQ, drawings, quotation, PO/LOA, EMD/PBG, photos; PDF, Excel, Word, images, DWG up to 25 MB). Stored privately, downloaded only by people who can see the project, every download logged. Only admin/director can remove a file (soft delete, logged). "Won" needs a PO / LOA document.
+- **Excel import:** clients, contacts and projects from .xlsx or .csv (template provided). Preview first, nothing saved until confirmed; merges existing clients/contacts, skips existing projects. Permission "Import from Excel" (admin/director by default).
 - **Admin:** users (activate, role, branch, password reset, forget devices), roles and permissions matrix, branches, audit log with tamper check, DPDP data requests.
 
 ## Roles
@@ -66,14 +75,15 @@ with their branch engineers (view only or edit).
 - Approval: discount over 10% or total over ₹50 lakh (B9); margin floor 12% (C6).
 - Lost reasons: Price, Technical, Tender cancelled, No bid, Other (B8).
 - Screens say **Project** and **Client** (mmb, 11 Dec 2026).
-- Idle sign-out after 30 minutes (E7). Alerts at 30/15/7 days (B10) show on My Day; email alerts come later.
+- Idle sign-out after 30 minutes (E7). Alert rules and timing as in J1-J3; documents J4-J6; import J7-J8.
 - Clients (companies) are visible branch-wide; contacts (people) follow the record scope, because they hold personal data.
 - Quote PDF uses placeholders for HV's GSTIN, address and signatory (C4).
 
 ## Not in the prototype yet
-Emailed alerts and the nightly reminder job, passkeys for the admin, file
-uploads (BOQ attachments, document vault, site photos), rate library, Excel
-import, Hindi UI, WhatsApp Business API.
+Passkeys for the admin, rate library, Hindi UI, WhatsApp Business API, virus
+scanning of uploads (add ClamAV or an AWS scanner in production).
+Coming in the next batches: field team pack (site check-in with photos, WhatsApp
+templates, quick log) and management pack (targets, win/loss, monthly PDF).
 
 ## Production checklist (AWS Mumbai)
 `APP_ENV=production`, `APP_DEBUG=false`, `LOG_LEVEL=info`,

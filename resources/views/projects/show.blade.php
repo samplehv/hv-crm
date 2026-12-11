@@ -8,7 +8,7 @@
     $curIdx = array_search($p->stage, $keys, true); $lost = $p->stage === 'lost';
     $labels = config('crm.field_labels');
     $contact = $p->contact; $canCall = $contact && $contact->canBeContacted();
-    $tabs = ['activity' => 'Activity', 'details' => 'Details', 'tender' => $p->pipeline === 'tender' ? 'Tender & EMD' : 'Guarantees', 'quotes' => 'Quotes ('.$quotes->count().')', 'tasks' => 'Tasks ('.$tasks->whereNull('done_at')->count().')', 'access' => 'Access'];
+    $tabs = ['activity' => 'Activity', 'details' => 'Details', 'tender' => $p->pipeline === 'tender' ? 'Tender & EMD' : 'Guarantees', 'quotes' => 'Quotes ('.$quotes->count().')', 'tasks' => 'Tasks ('.$tasks->whereNull('done_at')->count().')', 'documents' => 'Documents ('.$documents->count().')', 'access' => 'Access'];
 @endphp
 
 <div class="card">

@@ -32,6 +32,7 @@ return [
         'quotes.approve' => ['label' => 'Approve quotes', 'defaults' => ['sales_manager' => false, 'sales_engineer' => false]],
         'reports.view' => ['label' => 'See reports', 'defaults' => ['sales_manager' => true, 'sales_engineer' => false]],
         'export.data' => ['label' => 'Export to Excel (logged)', 'defaults' => ['sales_manager' => false, 'sales_engineer' => false]],
+        'import.data' => ['label' => 'Import clients, contacts and projects from Excel', 'defaults' => ['sales_manager' => false, 'sales_engineer' => false]],
     ],
 
     // ASSUMPTION (B4): the 8 tender stages as drafted for Amit. "requires" lists
@@ -54,7 +55,7 @@ return [
                     'tips' => ['Record competitor rates from the opening sheet']],
                 'loa' => ['label' => 'Negotiation / LOA', 'p' => 90, 'requires' => ['final_value', 'loa_number', 'loa_date'],
                     'tips' => ['Check PBG amount and validity in the LOA']],
-                'won' => ['label' => 'Won', 'p' => 100, 'requires' => ['po_number', 'pbg', 'handover_done'],
+                'won' => ['label' => 'Won', 'p' => 100, 'requires' => ['po_number', 'doc:po', 'pbg', 'handover_done'],
                     'tips' => ['Hand over drawings and BOQ to the projects team']],
             ],
         ],
@@ -65,7 +66,7 @@ return [
                 'site_survey' => ['label' => 'Site survey', 'p' => 30, 'requires' => ['survey_date', 'survey_engineer_id'], 'tips' => ['Take photos and measurements']],
                 'quote_sent' => ['label' => 'Quote sent', 'p' => 50, 'requires' => ['value', 'approved_quote'], 'tips' => ['Follow up within 3 days']],
                 'negotiation' => ['label' => 'Negotiation', 'p' => 75, 'requires' => ['final_value'], 'tips' => ['Any new discount needs a new revision']],
-                'won' => ['label' => 'Won', 'p' => 100, 'requires' => ['po_number'], 'tips' => ['Collect the advance']],
+                'won' => ['label' => 'Won', 'p' => 100, 'requires' => ['po_number', 'doc:po'], 'tips' => ['Collect the advance']],
             ],
         ],
     ],
@@ -73,6 +74,7 @@ return [
     'lost' => ['label' => 'Lost', 'requires' => ['lost_reason']],
 
     'field_labels' => [
+        'doc:po' => 'PO / LOA document (Documents tab)', 'doc:boq' => 'BOQ document (Documents tab)',
         'client_id' => 'Client', 'source' => 'Source', 'requirement_type' => 'Requirement type',
         'value' => 'Estimated value', 'owner_id' => 'Owner', 'tender_ref' => 'Tender ID or client reference',
         'go_decision' => 'Go / no-go decision', 'survey_date' => 'Survey date', 'survey_engineer_id' => 'Survey engineer',
@@ -111,6 +113,27 @@ return [
     ],
 
     'stale_days' => 14,
+
+    // ASSUMPTION (J1-J3): alerts in the CRM (bell) and one morning summary email;
+    // bids due within 24 h are emailed at once; stale deals escalate to the manager.
+    'alerts' => [
+        'bid_due_days' => 3,
+        'bid_urgent_hours' => 24,
+        'guarantee_days' => [30, 15, 7, 1],
+        'escalate_stale_days' => 21,
+        'summary_time' => '09:00',
+    ],
+
+    // ASSUMPTION (J4-J6): files per project. Deleting is admin/director only, soft and logged.
+    'documents' => [
+        'categories' => ['tender' => 'Tender document', 'boq' => 'BOQ', 'drawing' => 'Drawing', 'quote' => 'Quotation', 'po' => 'PO / LOA', 'guarantee' => 'EMD / PBG', 'photo' => 'Site photo', 'other' => 'Other'],
+        'extensions' => ['pdf', 'xlsx', 'xls', 'csv', 'docx', 'doc', 'jpg', 'jpeg', 'png', 'webp', 'dwg', 'dxf'],
+        'max_kb' => 25 * 1024,
+    ],
+
+    // ASSUMPTION (J7-J8): import merges by client name / contact phone or email, skips
+    // a project that already exists for that client, owner = "Owner email" column or the importer.
+    'import' => ['max_rows' => 2000, 'max_kb' => 5 * 1024],
     'alert_days' => [30, 15, 7],
 
     // Admin/director get an emailed code on a new device; trusted for this many days.

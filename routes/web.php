@@ -8,6 +8,9 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\GuaranteeController;
 use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\QuoteController;
+use App\Http\Controllers\AlertController;
+use App\Http\Controllers\DocumentController;
+use App\Http\Controllers\ImportController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SearchController;
 use App\Http\Controllers\TaskController;
@@ -48,6 +51,19 @@ Route::middleware(['auth', 'crm', 'throttle:app'])->group(function () {
     Route::post('/projects/{project}/activities', [ProjectController::class, 'logActivity'])->name('projects.activities');
     Route::post('/projects/{project}/shares', [ProjectController::class, 'share'])->name('projects.share');
     Route::delete('/projects/{project}/shares/{share}', [ProjectController::class, 'unshare'])->name('projects.unshare');
+    Route::post('/projects/{project}/documents', [DocumentController::class, 'store'])->middleware('throttle:uploads')->name('documents.store');
+    Route::get('/documents/{document}', [DocumentController::class, 'download'])->name('documents.download');
+    Route::delete('/documents/{document}', [DocumentController::class, 'destroy'])->middleware('perm:super')->name('documents.destroy');
+    Route::get('/alerts', [AlertController::class, 'index'])->name('alerts.index');
+    Route::post('/alerts/read-all', [AlertController::class, 'readAll'])->name('alerts.readAll');
+    Route::post('/alerts/{alert}/open', [AlertController::class, 'open'])->name('alerts.open');
+    Route::middleware('perm:import.data')->group(function () {
+        Route::get('/import', [ImportController::class, 'index'])->name('import.index');
+        Route::get('/import/template', [ImportController::class, 'template'])->name('import.template');
+        Route::post('/import/preview', [ImportController::class, 'preview'])->middleware('throttle:uploads')->name('import.preview');
+        Route::post('/import/commit', [ImportController::class, 'commit'])->name('import.commit');
+        Route::post('/import/cancel', [ImportController::class, 'cancel'])->name('import.cancel');
+    });
     Route::post('/projects/{project}/guarantees', [GuaranteeController::class, 'store'])->name('guarantees.store');
     Route::post('/projects/{project}/quotes', [QuoteController::class, 'store'])->name('quotes.store');
 

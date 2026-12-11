@@ -25,6 +25,8 @@
         </form>
         <div class="top-right">
             @if ($u->branch && ! $u->isSuper())<span class="badge-view hide-sm">{{ $u->branch->name }} branch</span>@endif
+            @php $unread = $u->alerts()->whereNull('read_at')->count(); @endphp
+            <a class="btn round bell" href="{{ route('alerts.index') }}" aria-label="Alerts{{ $unread ? ', '.$unread.' unread' : '' }}">@include('partials.icon', ['i' => 'bell'])@if ($unread)<span class="count">{{ $unread > 99 ? '99+' : $unread }}</span>@endif</a>
             <a class="btn round show-sm" href="{{ route('search') }}" aria-label="Search">@include('partials.icon', ['i' => 'search'])</a>
             @can('create', App\Models\Project::class)
             <details class="menu hide-sm">
@@ -53,6 +55,7 @@
                         <a href="{{ route('admin.data.index') }}">Data requests (DPDP)</a>
                         <hr>
                     @endif
+                    @if ($u->hasPerm('import.data'))<a href="{{ route('import.index') }}">Import from Excel</a>@endif
                     <a href="{{ route('privacy') }}">Privacy notice</a>
                     <form method="post" action="{{ route('logout') }}">@csrf<button type="submit">Sign out</button></form>
                 </div>

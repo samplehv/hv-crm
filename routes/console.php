@@ -2,7 +2,13 @@
 
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schedule;
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
+
+// Alerts: new ones every hour (urgent ones are emailed at once), one summary email each morning.
+// Production: a cron line runs `php artisan schedule:run` every minute. Locally: `php artisan schedule:work`.
+Schedule::command('crm:alerts')->hourly()->withoutOverlapping();
+Schedule::command('crm:alerts --summary')->dailyAt(config('crm.alerts.summary_time'))->timezone('Asia/Kolkata')->withoutOverlapping();

@@ -117,12 +117,13 @@ class ProjectController extends Controller
             'activities' => $project->activities()->with('user')->limit(50)->get(),
             'tasks' => $project->tasks()->with('assignee')->orderByRaw('done_at is not null')->orderBy('due_on')->get(),
             'quotes' => $project->quotes()->with('items')->get(),
+            'documents' => $project->documents()->with('uploader:id,name')->get(),
             'canEdit' => $user->can('update', $project),
             'canShare' => $user->can('share', $project),
             'shareable' => $user->can('share', $project) ? People::shareable($user) : collect(),
             'assignable' => People::assignable($user),
             'competitors' => Client::visibleTo($user)->where('type', 'competitor')->orderBy('name')->get(['id', 'name']),
-            'tab' => in_array($request->query('tab'), ['activity', 'details', 'tender', 'quotes', 'tasks', 'access'], true) ? $request->query('tab') : 'activity',
+            'tab' => in_array($request->query('tab'), ['activity', 'details', 'tender', 'quotes', 'tasks', 'documents', 'access'], true) ? $request->query('tab') : 'activity',
         ]);
     }
 

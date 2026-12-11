@@ -199,5 +199,8 @@ class DatabaseSeeder extends Seeder
         // One project shared by the Delhi manager with an engineer who doesn't own it.
         $shared = Project::where('name', 'Officers mess AHU retrofit')->first();
         $shared->shares()->create(['user_id' => $eng2->id, 'can_edit' => true])->forceFill(['granted_by' => $mgrD->id])->save();
+
+        // Demo alerts for the bell icon (emails go to the log locally).
+        \App\Support\Alerts::generate();
     }
 }

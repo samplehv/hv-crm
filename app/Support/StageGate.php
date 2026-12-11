@@ -26,7 +26,9 @@ class StageGate
             'go_decision' => $p->go_decision === true,
             'handover_done' => $p->handover_done === true,
             'technical_result' => $p->technical_result === 'cleared',
-            default => filled($p->{$key}),
+            default => str_starts_with($key, 'doc:')
+                ? $p->documents()->where('category', substr($key, 4))->exists()
+                : filled($p->{$key}),
         };
     }
 

@@ -82,6 +82,7 @@ class Project extends Model
     public function tasks(): HasMany { return $this->hasMany(Task::class); }
     public function quotes(): HasMany { return $this->hasMany(Quote::class)->orderByDesc('revision'); }
     public function guarantees(): HasMany { return $this->hasMany(Guarantee::class); }
+    public function documents(): HasMany { return $this->hasMany(Document::class)->latest('id'); }
     public function shares(): HasMany { return $this->hasMany(ProjectShare::class); }
     public function changes(): HasMany { return $this->hasMany(ProjectChange::class); }
 
