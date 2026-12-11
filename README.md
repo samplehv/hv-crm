@@ -82,8 +82,10 @@ import, Hindi UI, WhatsApp Business API.
 `DB_CONNECTION=pgsql` (managed PostgreSQL; the audit-log trigger is created
 for Postgres too), `MAIL_MAILER=ses`, a real `MAIL_FROM_ADDRESS`, never run the
 seeder, nightly backups, `composer install --no-dev --optimize-autoloader`,
-`php artisan config:cache route:cache view:cache`. Then a VAPT by a CERT-In
-empanelled firm before go-live. At handover everything moves to HV's own AWS
+`php artisan config:cache route:cache view:cache`. Before go-live, run free checks: an OWASP ZAP
+baseline scan, SSL Labs and Mozilla Observatory, and `composer audit`. A VAPT by
+a CERT-In empanelled firm is recommended but not legally required for an
+internal CRM; it is HV's call and cost (for example if a PSU client asks). At handover everything moves to HV's own AWS
 and GitHub accounts.
 
 Searches are sent by POST, so names, phones and emails never appear in URLs,
