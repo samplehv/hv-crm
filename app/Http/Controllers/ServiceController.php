@@ -106,9 +106,10 @@ class ServiceController extends Controller
         $this->authorize('update', $ticket);
         $data = $request->validate([
             'status' => ['required', Rule::in(array_keys(ServiceTicket::STATUS))],
-            'resolution' => ['nullable', 'string', 'max:2000', Rule::requiredIf(fn () => $request->input('status') === 'resolved')],
+            // A note is needed to resolve or close, unless one is already recorded (F-24).
+            'resolution' => ['nullable', 'string', 'max:2000', Rule::requiredIf(fn () => in_array($request->input('status'), ['resolved', 'closed'], true) && blank($ticket->resolution))],
             'assigned_to' => ['nullable', 'integer'],
-        ], ['resolution.required' => 'Say what was done before resolving.']);
+        ], ['resolution.required' => 'Say what was done before resolving or closing.']);
         if (! empty($data['assigned_to'])) {
             if (! People::assignable($request->user())->contains('id', (int) $data['assigned_to'])) {
                 throw ValidationException::withMessages(['assigned_to' => 'Pick someone from the list.']);

@@ -89,7 +89,7 @@ class Quote extends Model
      * $detail = false hides the margin figure, for people without quotes.margin
      * (the exact margin lets anyone work out HV's cost) and for the timeline.
      */
-    public function approvalReasons(bool $detail = false): array
+    public function approvalReasons(bool $detail = false, bool $pricing = true): array
     {
         $r = [];
         $rules = config('crm.approval');
@@ -103,6 +103,9 @@ class Quote extends Model
         // Lines without a cost mean the margin can't be checked, so the director must look.
         $uncosted = $this->items->filter(fn ($i) => $i->rate > 0 && $i->qty > 0 && (int) $i->cost === 0)->count();
         // A costed line quoted at ₹0 is given away below cost (F-12).
+        if (! $pricing) {
+            return $r; // discount and total only (F-20)
+        }
         $free = $this->items->filter(fn ($i) => $i->qty > 0 && $i->cost > 0 && (int) $i->rate === 0)->count();
         if ($free > 0) {
             $r[] = $detail ? $free.' costed line(s) priced at ₹0' : 'Needs director pricing review';

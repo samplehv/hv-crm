@@ -111,7 +111,7 @@
 @endif
 @if ($canEdit)
 <form method="post" action="{{ route('quotes.submit', $q) }}" class="mt btnrow">@csrf
-    <button class="btn primary" type="submit">{{ $reasons ? 'Send for approval' : 'Finalise (within limits)' }}</button>
+    <button class="btn primary" type="submit">{{ $reasons ? 'Send for approval' : ($canSeeMargin ? 'Finalise (within limits)' : 'Submit') }}</button>
     <span class="small muted">Save your changes first. Approved revisions are locked; make a new revision to change them.</span>
 </form>
 @endif

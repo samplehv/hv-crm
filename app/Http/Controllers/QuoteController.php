@@ -47,7 +47,9 @@ class QuoteController extends Controller
         return view('quotes.show', [
             'q' => $quote,
             't' => $quote->totals(),
-            'reasons' => $quote->approvalReasons($request->user()->hasPerm('quotes.margin')),
+            // On a draft, people without margin rights see only the non-secret rules; the margin
+            // check runs when they submit, so the banner can't be used to probe hidden costs (F-20).
+            'reasons' => $quote->approvalReasons($request->user()->hasPerm('quotes.margin'), $request->user()->hasPerm('quotes.margin') || ! $quote->isEditable()),
             'canEdit' => $request->user()->can('update', $quote),
             'canApprove' => $request->user()->can('approve', $quote),
             'canSeeMargin' => $request->user()->hasPerm('quotes.margin'),
@@ -80,7 +82,7 @@ class QuoteController extends Controller
             'items.*.cost' => ['nullable', 'integer', 'min:0', 'max:9999999999'],
             'items.*.gst_pct' => ['required', Rule::in(array_map('strval', config('crm.gst_rates')))],
         ]);
-        $products = Product::whereIn('id', collect($data['items'] ?? [])->pluck('product_id')->filter()->map(fn ($v) => (int) $v)->unique())->get()->keyBy('id');
+        $products = Product::where('active', true)->whereIn('id', collect($data['items'] ?? [])->pluck('product_id')->filter()->map(fn ($v) => (int) $v)->unique())->get()->keyBy('id');
         DB::transaction(function () use ($quote, $data, $canMargin, $products) {
             $old = $quote->items()->get()->keyBy('id');
             $quote->update(collect($data)->only(['discount_pct', 'valid_days', 'notes', 'place_of_supply'])->all());
@@ -93,10 +95,19 @@ class QuoteController extends Controller
                 // People without margin rights never see cost. Keep the stored cost only when the
                 // line is the same item (same id, description, make, unit). Anything else is new and
                 // uncosted, which sends the quote to the director (see Quote::approvalReasons).
-                // A line picked from the price list carries the list cost, as long as it is still that item.
+                // People without margin rights never send cost. An existing line keeps its stored cost
+                // (a manager may have set a project-specific one, F-19); only a NEW line picked from the
+                // active price list takes the list cost, while it is still that item.
                 $product = $products->get((int) ($row['product_id'] ?? 0));
                 $product = $product && $this->sameItem($product->name, $product->make, $product->unit, $row) ? $product : null;
-                $cost = $canMargin ? (int) ($row['cost'] ?? 0) : ($product ? $product->cost : $this->keptCost($old->get((int) ($row['id'] ?? 0)), $row));
+                $prev = $old->get((int) ($row['id'] ?? 0));
+                if ($canMargin) {
+                    $cost = (int) ($row['cost'] ?? 0);
+                } elseif ($prev && $this->sameItem($prev->description, $prev->make, $prev->unit, $row)) {
+                    $cost = (int) $prev->cost;
+                } else {
+                    $cost = $product ? $product->cost : 0;
+                }
                 $quote->items()->create([
                     'product_id' => $product?->id, 'hsn' => $row['hsn'] ?? null,
                     'section' => $row['section'], 'description' => $row['description'], 'make' => $row['make'] ?? null,
@@ -123,6 +134,10 @@ class QuoteController extends Controller
             throw ValidationException::withMessages(['items' => 'The quote total is ₹0. Add rates first.']);
         }
         $reasons = $quote->approvalReasons();
+        // Someone without margin rights pricing a price-list line below its list rate goes to the director (F-20).
+        if (! $request->user()->hasPerm('quotes.margin') && $this->belowListRate($quote)) {
+            $reasons[] = 'A price-list item is priced below its list rate';
+        }
         $quote->submitted_at = now();
         if ($reasons) {
             $quote->status = 'pending';
@@ -189,9 +204,11 @@ class QuoteController extends Controller
         return view('quotes.approvals', ['pending' => $pending, 'recent' => $recent, 'canApprove' => $user->hasPerm('quotes.approve')]);
     }
 
-    private function keptCost(?\App\Models\QuoteItem $prev, array $row): int
+    private function belowListRate(Quote $quote): bool
     {
-        return $prev && $this->sameItem($prev->description, $prev->make, $prev->unit, $row) ? (int) $prev->cost : 0;
+        $rates = Product::whereIn('id', $quote->items->pluck('product_id')->filter())->pluck('rate', 'id');
+
+        return $quote->items->contains(fn ($i) => $i->product_id && isset($rates[$i->product_id]) && $i->rate < $rates[$i->product_id]);
     }
 
     private function sameItem(?string $description, ?string $make, ?string $unit, array $row): bool
@@ -246,7 +263,8 @@ class QuoteController extends Controller
         $mail->send(new QuoteMail($quote, $user, $contact->name, $data['note'] ?? null));
 
         $quote->forceFill(['status' => 'sent', 'emailed_at' => now(), 'emailed_contact_id' => $contact->id])->save();
-        $this->timeline($quote, $quote->label().' emailed to '.$contact->name);
+        // No contact name in the timeline: it would survive a DPDP erasure (F-21). The quote links the contact.
+        $this->timeline($quote, $quote->label().' emailed to the client contact');
         Audit::log('quote.emailed', $quote, ['contact_id' => $contact->id, 'cc_sender' => $request->boolean('cc_me')]);
 
         return redirect()->route('quotes.show', $quote)->with('status', 'Emailed to '.$contact->name.'. Marked as sent.');

@@ -28,7 +28,7 @@
             <div class="fgrid">
                 <div class="field"><label for="status">Status</label><select id="status" name="status">@foreach (App\Models\ServiceTicket::STATUS as $k => $l)<option value="{{ $k }}" @selected($t->status === $k)>{{ $l }}</option>@endforeach</select></div>
                 <div class="field"><label for="assigned_to">Assigned to</label><select id="assigned_to" name="assigned_to"><option value="">No change</option>@foreach ($people as $p)<option value="{{ $p->id }}" @selected($t->assigned_to === $p->id)>{{ $p->name }}</option>@endforeach</select></div>
-                <div class="field wide"><label for="resolution">What was done (needed to resolve)</label><textarea id="resolution" name="resolution" maxlength="2000">{{ old('resolution', $t->resolution) }}</textarea></div>
+                <div class="field wide"><label for="resolution">What was done (needed to resolve or close)</label><textarea id="resolution" name="resolution" maxlength="2000">{{ old('resolution', $t->resolution) }}</textarea></div>
             </div>
             <div class="formbar"><button class="btn primary" type="submit">Save update</button></div>
         </form>

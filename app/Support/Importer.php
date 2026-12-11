@@ -20,6 +20,9 @@ use Throwable;
  */
 class Importer
 {
+    /** Largest amount accepted anywhere: ₹1,000 crore. */
+    public const MAX_MONEY = 1_000_00_00_000;
+
     public const COLUMNS = ['Client', 'Client type', 'City', 'Contact name', 'Designation', 'Phone', 'Email', 'Project', 'Pipeline', 'Value', 'Bid due', 'Tender ID', 'Source', 'Requirement type', 'Owner email'];
 
     /** @return array{rows: array, counts: array} */
@@ -189,11 +192,13 @@ class Importer
             $mult = 1_00_000;
         }
         $num = preg_replace('/[a-z]+$/', '', $s);
-        if (! is_numeric($num) || $num < 0) {
+        // Plain decimals only (no "1e20", no sign), and at most ₹1,000 Cr, so nothing overflows (F-23).
+        if (! preg_match('/^\d{1,15}(\.\d{1,4})?$/', $num)) {
             return null;
         }
+        $value = round((float) $num * $mult);
 
-        return (int) round((float) $num * $mult);
+        return $value <= self::MAX_MONEY ? (int) $value : null;
     }
 
     /** DD-MM-YYYY, DD/MM/YYYY, YYYY-MM-DD, or an Excel date number. */

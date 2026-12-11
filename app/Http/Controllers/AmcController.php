@@ -67,9 +67,9 @@ class AmcController extends Controller
         $amc->load('client', 'project', 'owner', 'renewedFrom');
 
         return view('amc.show', [
-            'a' => $amc, 'tickets' => $amc->tickets()->with('assignee:id,name')->limit(50)->get(),
+            'a' => $amc, 'tickets' => $amc->tickets()->visibleTo($request->user())->with('assignee:id,name')->limit(50)->get(),
             'visits' => $amc->visitProgress(), 'canEdit' => $request->user()->can('update', $amc),
-            'renewal' => AmcContract::where('renewed_from_id', $amc->id)->first(),
+            'renewal' => AmcContract::visibleTo($request->user())->where('renewed_from_id', $amc->id)->first(),
         ]);
     }
 
@@ -105,6 +105,9 @@ class AmcController extends Controller
             throw ValidationException::withMessages(['value' => 'Enter the renewal value in rupees, e.g. 2.4 L.']);
         }
         $new = DB::transaction(function () use ($amc, $value, $request) {
+            // Re-check under a row lock so a double click can't create two renewals (F-22).
+            $amc = AmcContract::whereKey($amc->id)->lockForUpdate()->first();
+            abort_if($amc->status === 'renewed' || $amc->status === 'cancelled', 422);
             $n = $amc->replicate(['status', 'renewed_from_id', 'created_at', 'updated_at']);
             $n->start_on = $amc->end_on->copy()->addDay();
             $n->end_on = $amc->end_on->copy()->addYear();

@@ -30,8 +30,13 @@ class QuotePdf
         $options->setIsJavascriptEnabled(false);
         $options->setChroot([public_path('img')]);
         $options->setDefaultFont('DejaVu Sans');
-        $options->setTempDir(storage_path('app/private'));
-        $options->setFontCache(storage_path('framework/cache'));
+        // Own temp folder, away from the private documents disk (F-24).
+        $tmp = storage_path('framework/cache/dompdf');
+        if (! is_dir($tmp)) {
+            mkdir($tmp, 0700, true);
+        }
+        $options->setTempDir($tmp);
+        $options->setFontCache($tmp);
 
         $pdf = new Dompdf($options);
         $pdf->loadHtml($html, 'UTF-8');
