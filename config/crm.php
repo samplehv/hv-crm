@@ -131,6 +131,22 @@ return [
         'max_kb' => 25 * 1024,
     ],
 
+    // ASSUMPTION (J9-J12): site visit photo optional; WhatsApp from the engineer's own
+    // phone (click-to-chat); templates only after the contact's WhatsApp consent is recorded.
+    'field' => [
+        'visit_photo_required' => false,
+        'visit_photos_max' => 6,
+        'photo_types' => ['jpg', 'jpeg', 'png', 'webp', 'heic'],
+    ],
+    // {name} contact, {project}, {me} the engineer, {company}. Plain text only.
+    'whatsapp_templates' => [
+        'visit' => ['label' => 'Confirm site visit', 'text' => "Namaste {name} ji, this is {me} from {company}. I'd like to visit the site for {project} tomorrow. Please let me know a suitable time."],
+        'quote' => ['label' => 'Quote follow-up', 'text' => "Namaste {name} ji, {me} from {company} here. Following up on our quotation for {project}. Happy to clarify anything or revise as needed."],
+        'prebid' => ['label' => 'Pre-bid queries', 'text' => "Namaste {name} ji, {me} from {company}. We have a few pre-bid queries on {project}. Could we take 10 minutes on a call today?"],
+        'thanks' => ['label' => 'Thank you after meeting', 'text' => "Thank you for your time today, {name} ji. As discussed, we will share the details for {project} shortly. Regards, {me}, {company}."],
+    ],
+    'company_name' => env('CRM_COMPANY_NAME', 'HV Airconditioning'),
+
     // ASSUMPTION (J7-J8): import merges by client name / contact phone or email, skips
     // a project that already exists for that client, owner = "Owner email" column or the importer.
     'import' => ['max_rows' => 2000, 'max_kb' => 5 * 1024],

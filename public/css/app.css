@@ -351,3 +351,7 @@ table.quote input.wide-in{min-width:220px}
 .bell .count{position:absolute;top:4px;right:4px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--bad);color:#fff;font-size:11px;font-weight:600;line-height:18px;text-align:center}
 input[type=file]{font:inherit;font-size:14px;padding:8px 0}
 input[type=file]::file-selector-button{font:inherit;font-size:13px;font-weight:500;height:36px;padding:0 14px;margin-right:10px;border:1px solid var(--hair);border-radius:999px;background:var(--card);color:var(--ink);cursor:pointer}
+.thumbs{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.thumbs img{width:88px;height:88px;object-fit:cover;border-radius:var(--r-inner);border:1px solid var(--hair);display:block}
+details.plain>summary{list-style:none}
+[hidden]{display:none!important}

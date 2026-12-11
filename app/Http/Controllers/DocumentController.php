@@ -5,9 +5,9 @@ namespace App\Http\Controllers;
 use App\Models\Document;
 use App\Models\Project;
 use App\Support\Audit;
+use App\Support\DocumentStore;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\File;
 
@@ -25,19 +25,7 @@ class DocumentController extends Controller
         ], ['files.*' => 'Allowed: '.implode(', ', $cfg['extensions']).', up to '.($cfg['max_kb'] / 1024).' MB each.']);
 
         foreach ($request->file('files') as $file) {
-            $ext = strtolower($file->getClientOriginalExtension());
-            // Random name on the private disk: the original name is never used as a path.
-            $path = $file->storeAs('projects/'.$project->id, Str::random(40).'.'.$ext, 'local');
-            $doc = new Document(['category' => $data['category']]);
-            $doc->project_id = $project->id;
-            $doc->uploaded_by = $request->user()->id;
-            $doc->original_name = $this->cleanName($file->getClientOriginalName(), $ext);
-            $doc->path = $path;
-            $doc->mime = (string) $file->getMimeType();
-            $doc->size = (int) $file->getSize();
-            $doc->sha256 = hash_file('sha256', $file->getRealPath());
-            $doc->save();
-            Audit::log('document.uploaded', $doc, ['project_id' => $project->id, 'category' => $doc->category]);
+            DocumentStore::store($project, $file, $data['category'], $request->user());
         }
         $project->forceFill(['last_activity_at' => now()])->save();
 
@@ -57,6 +45,23 @@ class DocumentController extends Controller
         ]);
     }
 
+    /** Site photos shown inline as thumbnails. Only real JPEG/PNG/WEBP, checked from the stored bytes. */
+    public function photo(Request $request, Document $document)
+    {
+        $this->authorize('view', $document->project);
+        abort_unless($document->category === 'photo' && Storage::disk('local')->exists($document->path), 404);
+        $mime = (new \finfo(FILEINFO_MIME_TYPE))->file(Storage::disk('local')->path($document->path));
+        abort_unless(in_array($mime, ['image/jpeg', 'image/png', 'image/webp'], true), 404);
+
+        return Storage::disk('local')->response($document->path, null, [
+            'Content-Type' => $mime,
+            'Content-Disposition' => 'inline',
+            'X-Content-Type-Options' => 'nosniff',
+            'Content-Security-Policy' => "default-src 'none'",
+            'Cache-Control' => 'private, max-age=3600',
+        ]);
+    }
+
     /** Admin/director only. Soft delete keeps the file and the record for the audit trail. */
     public function destroy(Request $request, Document $document)
     {
@@ -68,13 +73,5 @@ class DocumentController extends Controller
         Audit::log('document.deleted', $document, ['project_id' => $document->project_id, 'name' => $document->original_name]);
 
         return redirect()->route('projects.show', [$document->project_id, 'tab' => 'documents'])->with('status', 'Removed.');
-    }
-
-    private function cleanName(string $name, string $ext): string
-    {
-        $base = pathinfo($name, PATHINFO_FILENAME);
-        $base = preg_replace('/[^\pL\pN \-_.()]+/u', '_', $base) ?: 'file';
-
-        return Str::limit(trim($base, ' ._'), 150, '').'.'.$ext;
     }
 }

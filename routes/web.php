@@ -11,6 +11,7 @@ use App\Http\Controllers\QuoteController;
 use App\Http\Controllers\AlertController;
 use App\Http\Controllers\DocumentController;
 use App\Http\Controllers\ImportController;
+use App\Http\Controllers\QuickLogController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SearchController;
 use App\Http\Controllers\TaskController;
@@ -48,12 +49,15 @@ Route::middleware(['auth', 'crm', 'throttle:app'])->group(function () {
     Route::post('/projects/{project}/stage', [ProjectController::class, 'stage'])->name('projects.stage');
     Route::post('/projects/{project}/lost', [ProjectController::class, 'lost'])->name('projects.lost');
     Route::post('/projects/{project}/reopen', [ProjectController::class, 'reopen'])->name('projects.reopen');
-    Route::post('/projects/{project}/activities', [ProjectController::class, 'logActivity'])->name('projects.activities');
+    Route::post('/projects/{project}/activities', [ProjectController::class, 'logActivity'])->middleware('throttle:uploads')->name('projects.activities');
     Route::post('/projects/{project}/shares', [ProjectController::class, 'share'])->name('projects.share');
     Route::delete('/projects/{project}/shares/{share}', [ProjectController::class, 'unshare'])->name('projects.unshare');
     Route::post('/projects/{project}/documents', [DocumentController::class, 'store'])->middleware('throttle:uploads')->name('documents.store');
     Route::get('/documents/{document}', [DocumentController::class, 'download'])->name('documents.download');
     Route::delete('/documents/{document}', [DocumentController::class, 'destroy'])->middleware('perm:super')->name('documents.destroy');
+    Route::get('/documents/{document}/photo', [DocumentController::class, 'photo'])->name('documents.photo');
+    Route::get('/log', [QuickLogController::class, 'create'])->name('log.create');
+    Route::post('/log', [QuickLogController::class, 'store'])->middleware('throttle:uploads')->name('log.store');
     Route::get('/alerts', [AlertController::class, 'index'])->name('alerts.index');
     Route::post('/alerts/read-all', [AlertController::class, 'readAll'])->name('alerts.readAll');
     Route::post('/alerts/{alert}/open', [AlertController::class, 'open'])->name('alerts.open');
@@ -92,6 +96,7 @@ Route::middleware(['auth', 'crm', 'throttle:app'])->group(function () {
     Route::get('/contacts/{contact}', [ContactController::class, 'show'])->name('contacts.show');
     Route::get('/contacts/{contact}/edit', [ContactController::class, 'edit'])->name('contacts.edit');
     Route::put('/contacts/{contact}', [ContactController::class, 'update'])->name('contacts.update');
+    Route::post('/contacts/{contact}/whatsapp-consent', [ContactController::class, 'whatsappConsent'])->name('contacts.whatsapp');
     Route::post('/contacts/{contact}/withdraw', [ContactController::class, 'withdraw'])->name('contacts.withdraw');
     Route::post('/contacts/{contact}/erase', [ContactController::class, 'erase'])->name('contacts.erase');
 

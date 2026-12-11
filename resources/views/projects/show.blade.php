@@ -120,6 +120,16 @@
                 <a class="btn sm wa" href="https://wa.me/{{ $contact->whatsappNumber() }}" target="_blank" rel="noopener noreferrer" data-log="whatsapp">@include('partials.icon', ['i' => 'wa']) WhatsApp</a>@endif
                 @if ($contact->email)<a class="btn sm" href="mailto:{{ $contact->email }}">@include('partials.icon', ['i' => 'mail']) Email</a>@endif
             </div>
+            @if ($contact->phone)
+                @php $wa = $contact->whatsappTemplates($u, $p); @endphp
+                @if ($wa)
+                <details class="menu mt"><summary class="btn sm wa">@include('partials.icon', ['i' => 'wa']) Send a template</summary>
+                    <div class="menu-pop">@foreach ($wa as $t)<a href="{{ $t['url'] }}" target="_blank" rel="noopener noreferrer" data-log="whatsapp">{{ $t['label'] }}</a>@endforeach</div></details>
+                @elseif ($u->can('update', $contact))
+                <form method="post" action="{{ route('contacts.whatsapp', $contact) }}" class="mt" data-confirm="Confirm {{ $contact->name }} has agreed to receive WhatsApp messages from HV?">@csrf<input type="hidden" name="consent" value="1">
+                    <button class="btn sm" type="submit">Record WhatsApp consent</button> <span class="small muted">needed for message templates</span></form>
+                @endif
+            @endif
             @else
             <p class="small muted">This person withdrew consent. Calls, WhatsApp and email are off.</p>
             @endif

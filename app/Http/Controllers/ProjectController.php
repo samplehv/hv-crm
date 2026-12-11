@@ -7,6 +7,7 @@ use App\Models\Contact;
 use App\Models\Project;
 use App\Models\ProjectShare;
 use App\Models\User;
+use App\Support\ActivityLogger;
 use App\Support\Audit;
 use App\Support\History;
 use App\Support\People;
@@ -114,7 +115,7 @@ class ProjectController extends Controller
             'p' => $project,
             'target' => $target,
             'missing' => $target ? $project->missingFor($target) : [],
-            'activities' => $project->activities()->with('user')->limit(50)->get(),
+            'activities' => $project->activities()->with('user', 'photos')->limit(50)->get(),
             'tasks' => $project->tasks()->with('assignee')->orderByRaw('done_at is not null')->orderBy('due_on')->get(),
             'quotes' => $project->quotes()->with('items')->get(),
             'documents' => $project->documents()->with('uploader:id,name')->get(),
@@ -243,28 +244,7 @@ class ProjectController extends Controller
     public function logActivity(Request $request, Project $project)
     {
         $this->authorize('update', $project);
-        $data = $request->validate([
-            'type' => ['required', Rule::in(array_keys(config('crm.activity_types')))],
-            'outcome' => ['nullable', Rule::in(config('crm.outcomes'))],
-            'body' => ['nullable', 'string', 'max:2000'],
-            'lat' => ['nullable', 'numeric', 'between:-90,90'],
-            'lng' => ['nullable', 'numeric', 'between:-180,180'],
-            'follow_up' => ['nullable', 'date', 'after_or_equal:today'],
-        ]);
-        DB::transaction(function () use ($project, $data, $request) {
-            $a = $project->activities()->make(collect($data)->only(['type', 'outcome', 'body', 'lat', 'lng'])->all());
-            $a->user_id = $request->user()->id;
-            $a->contact_id = $project->contact_id;
-            $a->save();
-            $project->forceFill(['last_activity_at' => now()])->save();
-            if (! empty($data['follow_up'])) {
-                $t = $project->tasks()->make(['title' => 'Follow up: '.$project->name, 'due_on' => $data['follow_up']]);
-                $t->assignee_id = $request->user()->id;
-                $t->created_by = $request->user()->id;
-                $t->branch_id = $project->branch_id;
-                $t->save();
-            }
-        });
+        ActivityLogger::log($request, $project);
 
         return redirect()->route('projects.show', $project)->with('status', 'Logged.');
     }

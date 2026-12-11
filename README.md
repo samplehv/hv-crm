@@ -60,6 +60,7 @@ composer audit
 - **Reports:** pipeline by stage, lost reasons, win rate by sector, competitors, consultants, pipeline by owner, "what changed this week" for the Monday review, logged Excel (CSV) export.
 - **Alerts (bell icon):** bid due in 3 days, EMD/PBG at 30/15/7/1 days and on the day, no activity for 14 days (escalated to the branch manager after 21), overdue tasks. Urgent ones (bid due within a day, EMD/PBG tomorrow) are emailed at once; the rest arrive in one 9 AM summary email.
 - **Documents:** per-project files (tender, BOQ, drawings, quotation, PO/LOA, EMD/PBG, photos; PDF, Excel, Word, images, DWG up to 25 MB). Stored privately, downloaded only by people who can see the project, every download logged. Only admin/director can remove a file (soft delete, logged). "Won" needs a PO / LOA document.
+- **Field team:** "Site check-in" on a project (or + > Site check-in on a phone) records GPS and up to 6 site photos, shown as thumbnails in the activity log. One-screen "Log a call or visit" page. WhatsApp message templates (site visit, quote follow-up, pre-bid queries, thank you) open WhatsApp on the engineer's phone with the text filled in; they appear only after the contact's WhatsApp consent is recorded (DPDP), and switch off if consent is withdrawn. Template texts are in `config/crm.php`.
 - **Excel import:** clients, contacts and projects from .xlsx or .csv (template provided). Preview first, nothing saved until confirmed; merges existing clients/contacts, skips existing projects. Permission "Import from Excel" (admin/director by default).
 - **Admin:** users (activate, role, branch, password reset, forget devices), roles and permissions matrix, branches, audit log with tamper check, DPDP data requests.
 
@@ -82,8 +83,7 @@ with their branch engineers (view only or edit).
 ## Not in the prototype yet
 Passkeys for the admin, rate library, Hindi UI, WhatsApp Business API, virus
 scanning of uploads (add ClamAV or an AWS scanner in production).
-Coming in the next batches: field team pack (site check-in with photos, WhatsApp
-templates, quick log) and management pack (targets, win/loss, monthly PDF).
+Coming next: management pack (targets, win/loss, monthly PDF).
 
 ## Production checklist (AWS Mumbai)
 `APP_ENV=production`, `APP_DEBUG=false`, `LOG_LEVEL=info`,

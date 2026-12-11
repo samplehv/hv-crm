@@ -23,7 +23,11 @@
     <aside class="stack">
         <section class="card"><div class="card-h"><h2>Consent and source</h2></div>
             <dl class="kv"><dt>Source</dt><dd>{{ $c->source ?? '—' }}</dd><dt>Collected on</dt><dd>@date($c->collected_on)</dd><dt>Purpose</dt><dd>{{ $c->purpose }}</dd>
-                <dt>Consent</dt><dd>{{ $c->consent_withdrawn_at ? 'Withdrawn '.$c->consent_withdrawn_at->format('d M Y') : 'Not withdrawn' }}</dd></dl>
+                <dt>Consent</dt><dd>{{ $c->consent_withdrawn_at ? 'Withdrawn '.$c->consent_withdrawn_at->format('d M Y') : 'Not withdrawn' }}</dd>
+                <dt>WhatsApp messages</dt><dd>{{ $c->whatsapp_consent_at ? 'Agreed '.$c->whatsapp_consent_at->format('d M Y') : 'Not recorded' }}</dd></dl>
+            @if ($canEdit && ! $c->consent_withdrawn_at)
+            <form method="post" action="{{ route('contacts.whatsapp', $c) }}" class="mt">@csrf<input type="hidden" name="consent" value="{{ $c->whatsapp_consent_at ? 0 : 1 }}"><button class="btn sm" type="submit">{{ $c->whatsapp_consent_at ? 'Remove WhatsApp consent' : 'Record WhatsApp consent' }}</button></form>
+            @endif
             @if ($canEdit && ! $c->consent_withdrawn_at)
             <form method="post" action="{{ route('contacts.withdraw', $c) }}" class="mt" data-confirm="Record that {{ $c->name }} withdrew consent? Calls, WhatsApp and email will be turned off.">@csrf<button class="btn sm" type="submit">Record consent withdrawal</button></form>
             @endif

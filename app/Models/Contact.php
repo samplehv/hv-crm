@@ -17,7 +17,7 @@ class Contact extends Model
 
     protected function casts(): array
     {
-        return ['collected_on' => 'date', 'consent_withdrawn_at' => 'datetime', 'erased_at' => 'datetime'];
+        return ['collected_on' => 'date', 'consent_withdrawn_at' => 'datetime', 'erased_at' => 'datetime', 'whatsapp_consent_at' => 'datetime'];
     }
 
     public function scopeVisibleTo(Builder $q, User $user): Builder
@@ -60,6 +60,27 @@ class Contact extends Model
         $d = preg_replace('/\D/', '', (string) $this->phone);
 
         return $d ? (strlen($d) === 10 ? '91'.$d : $d) : null;
+    }
+
+    /**
+     * Click-to-chat links with a prefilled message, one per template (J10-J12).
+     * Empty unless the contact can be contacted and their WhatsApp consent is recorded.
+     *
+     * @return array<string, array{label: string, url: string}>
+     */
+    public function whatsappTemplates(User $me, ?Project $project = null): array
+    {
+        $num = $this->whatsappNumber();
+        if (! $num || ! $this->canBeContacted() || ! $this->whatsapp_consent_at) {
+            return [];
+        }
+        $vars = ['{name}' => $this->name, '{project}' => $project?->name ?? 'your project', '{me}' => $me->name, '{company}' => config('crm.company_name')];
+        $out = [];
+        foreach (config('crm.whatsapp_templates') as $k => $t) {
+            $out[$k] = ['label' => $t['label'], 'url' => 'https://wa.me/'.$num.'?text='.rawurlencode(strtr($t['text'], $vars))];
+        }
+
+        return $out;
     }
 
     public function displayPhone(): ?string

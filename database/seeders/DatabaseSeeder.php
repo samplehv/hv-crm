@@ -200,6 +200,9 @@ class DatabaseSeeder extends Seeder
         $shared = Project::where('name', 'Officers mess AHU retrofit')->first();
         $shared->shares()->create(['user_id' => $eng2->id, 'can_edit' => true])->forceFill(['granted_by' => $mgrD->id])->save();
 
+        // Demo: a few contacts have agreed to WhatsApp messages, so templates show.
+        \App\Models\Contact::query()->orderBy('id')->limit(4)->update(['whatsapp_consent_at' => now()]);
+
         // Demo alerts for the bell icon (emails go to the log locally).
         \App\Support\Alerts::generate();
     }

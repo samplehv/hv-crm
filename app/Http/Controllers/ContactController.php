@@ -95,6 +95,18 @@ class ContactController extends Controller
         return back()->with('status', 'Consent withdrawal recorded. Contact actions are now off.');
     }
 
+    /** DPDP (J12): record or remove the contact's agreement to receive WhatsApp messages. */
+    public function whatsappConsent(Request $request, Contact $contact)
+    {
+        $this->authorize('update', $contact);
+        $give = $request->boolean('consent');
+        abort_if($give && ! $contact->canBeContacted(), 422);
+        $contact->forceFill(['whatsapp_consent_at' => $give ? now() : null, 'whatsapp_consent_by' => $give ? $request->user()->id : null])->save();
+        Audit::log($give ? 'contact.whatsapp_consent' : 'contact.whatsapp_consent_removed', $contact);
+
+        return back()->with('status', $give ? 'WhatsApp consent recorded. Message templates are now available.' : 'WhatsApp consent removed.');
+    }
+
     /** DPDP erasure: personal fields are wiped; a tombstone row remains. */
     public function erase(Request $request, Contact $contact)
     {
@@ -106,7 +118,7 @@ class ContactController extends Controller
         DB::transaction(function () use ($contact, $request) {
             $contact->forceFill([
                 'name' => 'Erased contact #'.$contact->id, 'designation' => null, 'phone' => null, 'email' => null,
-                'erased_at' => now(), 'consent_withdrawn_at' => $contact->consent_withdrawn_at ?? now(),
+                'erased_at' => now(), 'consent_withdrawn_at' => $contact->consent_withdrawn_at ?? now(), 'whatsapp_consent_at' => null,
             ])->save();
             $contact->activities()->update(['body' => null]);
             $dr = new DataRequest(['kind' => 'erasure', 'due_on' => today(), 'note' => 'Erased from contact page']);

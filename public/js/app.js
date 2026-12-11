@@ -48,6 +48,25 @@
     });
   });
 
+  // Site check-in: <details data-geo-auto> asks for the location as soon as it opens.
+  $all('details[data-geo-auto]').forEach(function (d) {
+    d.addEventListener('toggle', function () {
+      var btn = d.open && $('[data-geo]', d);
+      if (btn && !$('[name=lat]', d).value) btn.click();
+    });
+  });
+
+  // Photos only make sense for site visits: show the photo field for that type.
+  $all('[data-photo-field]').forEach(function (field) {
+    var form = field.closest('form'); var sel = $('[name=type]', form);
+    var sync = function () {
+      var visit = sel.value === 'site_visit';
+      field.hidden = !visit;
+      if (!visit) { $('input[type=file]', field).value = ''; }
+    };
+    sel.addEventListener('change', sync); sync();
+  });
+
   // After tapping Call or WhatsApp, offer to log it when the person comes back.
   $all('[data-log]').forEach(function (a) {
     a.addEventListener('click', function () {

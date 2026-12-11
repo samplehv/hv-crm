@@ -96,6 +96,8 @@
             @endcan
             @can('create', App\Models\Contact::class)<a href="{{ route('contacts.create') }}">New contact</a>@endcan
             <a href="{{ route('tasks.index') }}#new-task">New task</a>
+            <a href="{{ route('log.create') }}">Log a call or visit</a>
+            <a href="{{ route('log.create', ['type' => 'site_visit']) }}">Site check-in</a>
         </div>
     </details>
     <a href="{{ route('tasks.index') }}" aria-current="{{ $tab('tasks') }}">@include('partials.icon', ['i' => 'check'])Tasks</a>

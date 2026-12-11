@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Activity extends Model
 {
@@ -12,6 +13,7 @@ class Activity extends Model
     public function user(): BelongsTo { return $this->belongsTo(User::class); }
     public function project(): BelongsTo { return $this->belongsTo(Project::class); }
     public function contact(): BelongsTo { return $this->belongsTo(Contact::class); }
+    public function photos(): HasMany { return $this->hasMany(Document::class)->where('category', 'photo'); }
 
     public function isSystem(): bool
     {
