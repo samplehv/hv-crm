@@ -8,6 +8,7 @@ use App\Models\DataRequest;
 use App\Support\Audit;
 use App\Support\Duplicates;
 use App\Support\People;
+use App\Support\Redactor;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -123,6 +124,8 @@ class ContactController extends Controller
             throw ValidationException::withMessages(['confirm_name' => 'Type the contact’s name exactly to confirm.']);
         }
         DB::transaction(function () use ($contact, $request) {
+            // Mentions typed into notes, tasks, tickets etc. go too, not just linked rows (C-3).
+            $redacted = Redactor::person($contact->name, $contact->phone, $contact->email);
             $contact->forceFill([
                 'name' => 'Erased contact #'.$contact->id, 'designation' => null, 'phone' => null, 'email' => null,
                 'erased_at' => now(), 'consent_withdrawn_at' => $contact->consent_withdrawn_at ?? now(), 'whatsapp_consent_at' => null, 'whatsapp_consent_by' => null,
@@ -134,7 +137,7 @@ class ContactController extends Controller
             $dr->closed_at = now();
             $dr->logged_by = $request->user()->id;
             $dr->save();
-            Audit::log('contact.erased', $contact);
+            Audit::log('contact.erased', $contact, ['redacted_rows' => $redacted]);
         });
 
         return redirect()->route('contacts.index')->with('status', 'Contact erased.');

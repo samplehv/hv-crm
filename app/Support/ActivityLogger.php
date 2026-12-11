@@ -32,7 +32,7 @@ class ActivityLogger
 
     public static function log(Request $request, Project $project): Activity
     {
-        $data = $request->validate(self::rules(), ['photos.*' => 'Photos must be JPG, PNG, WEBP or HEIC, up to 15 MB each.']);
+        $data = $request->validate(self::rules(), ['photos.*' => 'Photos must be JPG, PNG or WEBP, up to 15 MB each.']);
         $photos = $request->file('photos') ?? [];
         if ($data['type'] === 'site_visit' && config('crm.field.visit_photo_required') && ! $photos) {
             throw ValidationException::withMessages(['photos' => 'Add at least one site photo.']);

@@ -23,6 +23,7 @@ Never delete entries.
 - **B11 · 2026-12-12 00:25 IST:** UI picks from the CRM comparison, please audit. (1) Next-step dot: `Project::nextStep()`, list query `withMin`/`withCount` on open tasks, new Projects view `nostep`, `partials/pcard.blade.php`. (2) Follow-up prompt: `TaskController::toggle` flashes `next_step` when the last open task on an open project is closed and the user can update it; dialog in `layouts/app.blade.php` posts to `tasks.store`. (3) Board drag-and-drop: `public/js/app.js` posts to `projects.stage` with `from_board=1`; `ProjectController::stage` catches validation errors and redirects to the project's checklist (`?to=`); cards are draggable only when the user `can('update')`. (4) Quick view: `ProjectController::peek` (route `projects.peek`, `authorize('view')`), partial `projects/peek.blade.php`, loaded by `fetch` into `#dlg-peek`. (5) Saved views: migration `2026_12_12_000800_saved_views`, `SavedView` (whitelisted keys, max 12 per user), `SavedViewController`, `SavedViewPolicy` (owner only). (6) Recently viewed: `app/Support/Recent.php`, server-side session only, re-scoped with `visibleTo` on every read, shown under the top search box; shortcuts `/` and `n` in `app.js`. (7) Bulk actions: `ProjectController::bulk` (route `projects.bulk`, needs `projects.reassign`, max 100 ids, each project checked with `visibleTo` + `can('reassign')` / `can('update')`, one transaction, History + Audit + `assigned` alert). (8) My Day Commit tile now uses `Project::forecast()`. Tests: `tests/Feature/UiPicksTest.php`. `php artisan test`: 129/129. No dependency change. Needs `php artisan migrate`.
 - **B12 · 2026-12-12 00:40 IST:** fixed F-19 (re-check), F-25 and F-26. F-19: in `QuoteController::update`, when a person without `quotes.margin` sends a line with no matching `items[*][id]`, the cost is `max(list cost, highest stored cost of any old line on this quote with the same product_id or the same item)`, so stripping the id or removing and re-adding a line can't lower a manager's cost. `AuditB9Test` F-19 case now uses a differently named inactive product, since re-adding the same item now keeps the stored cost by design. F-25: `changeStage()` refuses any move out of `lost` (Reopen returns it to Enquiry), on the board path too; `StageGate::needed()` starts from stage 0 when the current stage isn't in the list. F-26: quick view treats `r.redirected` as a failure and opens the full page; `Recent::push($contact)` moved after the erased 404; peek loads `erased_at` and hides erased contacts; `SavedViewPolicy::delete` checks `is_active`. Tests: `tests/Feature/AuditB12Test.php`. `php artisan test`: 132/132. No migration.
 - **B13 · 2026-12-12 01:10 IST:** fixed F-27 to F-32. F-27: `AuthController::finish()` sets `second_step_passed` only after an email code or a trusted device, so a password-only session promoted to admin/director is sent to the code step; `Admin\UserController::update()` signs the user out everywhere and voids unused login codes when role, branch or active state changes, and also deletes trusted devices on a role change or deactivation; `resetPassword()` deletes trusted devices and unused codes too (`signOutEverywhere()`). F-28: `verifyCode()` reads the code with `lockForUpdate()` inside `DB::transaction()` and marks it used with a conditional update (must affect 1 row); user store/update lower-case the email before validation (`normaliseEmail()`). F-29: `ProjectPolicy::reassign()` mirrors `share()`: supers always, scope `branch` only own-branch projects, scope `own` only own projects; an edit share is not enough. F-30: `markSent()` logs `quote.sent`; bulk tasks log `task.bulk_created` (count + project ids) and go to the acting manager when the owner is inactive; `quotes/print.blade.php` reads `config('crm.company.*')` and hides erased contacts. F-31: new `Admin\DataRequestController::export` (route `admin.data.export`, POST, `perm:super`, `throttle:export`): JSON download of the person's record, consents, projects and interactions, closes the open Access request (or logs a closed one), audited as `contact.data_exported`, 404 for erased contacts; button on the contact page (supers) and on open Access rows. `withdraw()` clears WhatsApp consent. Quote email toast has no name. Privacy page adds nominee, Data Protection Board complaint, Hindi/Eighth Schedule copy and grievance officer from `config('crm.privacy.*')` (env `CRM_GRIEVANCE_OFFICER` / `CRM_GRIEVANCE_EMAIL`, placeholders until HV confirms). F-32: `robots.txt` `Disallow: /`; Postgres `sslmode` defaults to `require` in production, `DB_SSLROOTCERT` added; daily logs keep 180 days by default; `.env.example` and README production checklist cover `DB_SSLMODE=verify-full`, `CRM_DOCUMENTS_DISK=s3`, `ap-south-1`, `CRM_COMPANY_*`, `CRM_GRIEVANCE_*` and CERT-In (180-day logs in India, NTP, 6-hour incident reporting). Tests: `tests/Feature/AuditB13Test.php`. `php artisan test`: 142/142. No migration, no dependency change.
+- **B14 · 2026-12-12 01:45 IST:** Claude's own full audit (every route, controller, policy, model, support class, middleware, config, JS and the Blade views; secret scan of the tree and the whole git history: no keys; `composer audit --locked`: 0 advisories). Checked against OWASP Top 10, DPDP Act 2023, **DPDP Rules 2025** (notified 14 Nov 2025) and CERT-In 2022. Found and fixed C-1 to C-7 (3 Medium, 4 Low); C-8 left OPEN as a recommendation. Please re-check C-1 to C-7 and audit `app/Support/Redactor.php` and `app/Console/Commands/CrmCleanup.php` (new). Tests: `tests/Feature/AuditC1Test.php`; `AuditB13Test` now checks logs are kept at least 180 days. `php artisan test`: 147/147. No migration, no dependency change.
 
 ## Audit log (Antigravity)
 - **2026-12-11 15:52 IST (batch `B1`):** Full audit of all app, policy, migration, middleware, config, Blade, JS, and test files. `composer audit --locked`: 0 advisories. `php artisan test`: could not run because `vendor/` is not installed on disk (`composer setup` not yet run; auditor cannot install packages). Added F-1 through F-11 (3 High, 5 Medium, 3 Low).
@@ -230,3 +231,53 @@ Never delete entries.
 - **Problem:** (a) `public/robots.txt` has an empty `Disallow:`, allowing crawlers to index routes of a private internal CRM; (b) `config/database.php:99` defaults PostgreSQL `sslmode` to `prefer` (allowing silent downgrade to unencrypted traffic if TLS fails), and `README.md`'s production checklist omits `DB_SSLMODE=verify-full`, `CRM_DOCUMENTS_DISK=s3`, and `CRM_COMPANY_*`; (c) `config/logging.php:72` defaults daily log retention to 14 days and `README.md` omits CERT-In April 2022 Directions (180-day rolling log retention stored in India, IST NTP sync, and 6-hour cyber-incident reporting).
 - **Why it matters:** Exposes login/privacy endpoints to search-engine indexing, risks unencrypted RDS connections, and leaves CERT-In 180-day log-retention obligations undocumented for HV's govt/PSU environment.
 - **Suggested fix:** Set `Disallow: /` in `public/robots.txt`; document `DB_SSLMODE=verify-full`, `CRM_DOCUMENTS_DISK=s3`, `AWS_DEFAULT_REGION=ap-south-1`, `CRM_COMPANY_*`, `LOG_DAILY_DAYS=180`, IST NTP sync, and CERT-In's 6-hour incident reporting requirement in `.env.example` and `README.md`.
+
+## Claude self-audit findings (B14)
+
+### C-1 · Low · FIXED (B14)
+- **Where:** bootstrap/app.php
+- **Problem:** No trusted-hosts check, so URLs built during a web request (redirects, any mail sent in-request) use whatever `Host` header the client sent. Today alert emails are only sent from the console (APP_URL), so not exploitable now.
+- **Why it matters:** Hardening: a later in-request email could carry a link to an attacker's domain (password-phishing).
+- **Fix:** Done: `$middleware->trustHosts(subdomains: false)` (APP_URL host only; framework skips it locally and in tests).
+
+### C-2 · Medium · FIXED (B14)
+- **Where:** app/Http/Controllers/ProjectController.php (update, fields)
+- **Problem:** After a project is won, its stage is locked (F-10) but its owner could still change `final_value`, `value`, LOA/PO numbers and dates.
+- **Why it matters:** Won value feeds targets, incentives, monthly reports and forecasts, so an engineer could inflate their achievement after the fact.
+- **Fix:** Done: `config('crm.won_locked_fields')`; `guardClosedFigures()` rejects changes to them on a won project unless the user is admin/director. Handover, notes and other fields stay editable.
+
+### C-3 · Medium · FIXED (B14)
+- **Where:** app/Http/Controllers/ContactController.php::erase
+- **Problem:** Erasure wiped the contact row and activities linked by `contact_id`, but people's names, phones and emails also get typed into free text: unlinked activity notes, task titles, project clarifications, quote notes, service tickets, AMC notes, alerts, project history.
+- **Why it matters:** DPDP s.12(3) erasure would leave the person's data behind.
+- **Fix:** Done: new `App\Support\Redactor::person()` replaces the full name, email and 10-digit mobile with `[erased]` across those columns (case-insensitive) inside the erasure transaction; count is in the audit meta. Limit: a phone typed with spaces (`98112 34567`) is not matched.
+
+### C-4 · Medium · FIXED (B14)
+- **Where:** config/logging.php, README.md, .env.example
+- **Problem:** Logs were set to 180 days (CERT-In), but DPDP Rules 2025 rule 6 asks for logs to be kept one year, and the README didn't cover the rule 7 breach duty (tell affected people without delay, full report to the Data Protection Board within 72 hours).
+- **Why it matters:** Non-compliance with the DPDP Rules once they apply (May 2027).
+- **Fix:** Done: `LOG_DAILY_DAYS` default 365; README production section has a DPDP Rules 2025 paragraph (1-year logs, 72-hour Board report, ALB access logs kept in Mumbai since the app stores IPs only as hashes).
+
+### C-5 · Low · FIXED (B14)
+- **Where:** app/Http/Controllers/ImportController.php, login_codes, trusted_devices
+- **Problem:** Import files are deleted on commit/cancel, but a preview that's simply abandoned leaves the uploaded sheet (names, phones, emails) on disk forever. Used/expired login codes and expired trusted devices were never removed either.
+- **Why it matters:** Keeps personal data longer than needed (DPDP s.8(7)).
+- **Fix:** Done: `crm:cleanup` (daily 02:30 IST) deletes import files older than a day, login codes older than a day and expired trusted devices.
+
+### C-6 · Low · FIXED (B14)
+- **Where:** config/session.php, bootstrap/app.php
+- **Problem:** `SESSION_SECURE_COOKIE` had no default, so a missing env line in production sends the session cookie over plain HTTP. Signing out other sessions after a password change relied on the database session driver.
+- **Why it matters:** Session theft risk on misconfiguration; other sessions survive a password change on Redis/file sessions.
+- **Fix:** Done: secure cookie defaults to on when `APP_ENV=production`; `$middleware->authenticateSessions()` signs out other sessions on a password change whatever the store.
+
+### C-7 · Low · FIXED (B14)
+- **Where:** config/crm.php (field.photo_types), DocumentController::photo
+- **Problem:** Site-visit photos accepted HEIC, but `photo()` only serves JPEG/PNG/WEBP, so HEIC uploads were stored but never shown.
+- **Why it matters:** Field evidence silently missing from the timeline.
+- **Fix:** Done: HEIC removed from allowed photo types (phones convert to JPEG on upload); message updated.
+
+### C-8 · Low · OPEN
+- **Where:** app/Support/DocumentStore.php
+- **Problem:** Site photos keep their EXIF metadata (exact GPS, phone model, time) and are shown to everyone who can see the project.
+- **Why it matters:** Staff location and device data shared more widely than needed (DPDP data minimisation).
+- **Fix:** Recommendation: re-encode JPEG/PNG/WEBP with GD on upload to strip metadata (the check-in already stores GPS separately). Needs the PHP GD extension on the server; decide at AWS setup.

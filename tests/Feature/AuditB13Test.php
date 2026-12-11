@@ -137,9 +137,9 @@ class AuditB13Test extends TestCase
     }
 
     // F-32
-    public function test_robots_blocks_everything_and_logs_keep_180_days(): void
+    public function test_robots_blocks_everything_and_logs_keep_at_least_180_days(): void
     {
         $this->assertStringContainsString('Disallow: /', file_get_contents(public_path('robots.txt')));
-        $this->assertSame(180, (int) config('logging.channels.daily.max_files'));
+        $this->assertGreaterThanOrEqual(180, (int) config('logging.channels.daily.max_files'));
     }
 }

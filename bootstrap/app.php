@@ -15,6 +15,11 @@ return Application::configure(basePath: dirname(__DIR__))
         // Behind the AWS load balancer: trusted proxies come from config('crm.trusted_proxies') (F-4).
         $middleware->replace(\Illuminate\Http\Middleware\TrustProxies::class, \App\Http\Middleware\TrustProxies::class);
         $middleware->web(append: [\App\Http\Middleware\SecurityHeaders::class]);
+        // Only answer for the CRM's own host, so links built from the request can't
+        // point at another domain (C-1). Skipped locally and in tests by the framework.
+        $middleware->trustHosts(subdomains: false);
+        // A password change signs out the user's other sessions whatever the session store (C-6).
+        $middleware->authenticateSessions();
         $middleware->alias([
             'crm' => \App\Http\Middleware\EnsureActiveAndVerified::class,
             'perm' => \App\Http\Middleware\RequirePermission::class,

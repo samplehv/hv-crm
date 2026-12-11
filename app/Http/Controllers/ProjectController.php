@@ -175,6 +175,7 @@ class ProjectController extends Controller
         }
         DB::transaction(function () use ($project, $data, $user, $request) {
             $project->fill($data);
+            $this->guardClosedFigures($project, $user);
             if ($request->filled('owner_id') && (int) $request->input('owner_id') !== $project->owner_id) {
                 $this->authorize('reassign', $project);
                 $this->assignOwner($project, $user, $request->integer('owner_id'));
@@ -213,6 +214,7 @@ class ProjectController extends Controller
                 $project->{$b} = $request->boolean($b);
             }
         }
+        $this->guardClosedFigures($project, $request->user());
         $project->save();
         History::record($project);
         Audit::log('project.updated', $project, ['fields' => array_keys($project->getChanges())]);
@@ -412,6 +414,22 @@ class ProjectController extends Controller
             $a->save();
             Audit::log('project.stage', $project, ['to' => $stage]);
         });
+    }
+
+    /**
+     * A won project's figures feed targets and incentives, so after the win only
+     * the director or admin may change them (C-2). Other fields stay editable.
+     */
+    private function guardClosedFigures(Project $project, User $user): void
+    {
+        if ($project->getOriginal('stage') !== 'won' || $user->isSuper()) {
+            return;
+        }
+        $locked = array_intersect(array_keys($project->getDirty()), config('crm.won_locked_fields'));
+        if ($locked) {
+            $labels = array_map(fn ($k) => config("crm.field_labels.$k", str_replace('_', ' ', $k)), $locked);
+            throw ValidationException::withMessages([reset($locked) => 'This project is won. Only the director or admin can change: '.implode(', ', $labels).'.']);
+        }
     }
 
     private function assignOwner(Project $p, User $actor, int $ownerId): void

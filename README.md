@@ -101,9 +101,18 @@ Also: `AWS_DEFAULT_REGION=ap-south-1`, `CRM_DOCUMENTS_DISK=s3` (private bucket i
 Mumbai), `DB_SSLMODE=verify-full` with `DB_SSLROOTCERT` set to the RDS CA bundle,
 the `CRM_COMPANY_*` letterhead values and `CRM_GRIEVANCE_*` for the privacy page.
 
+**DPDP Rules 2025:** most duties apply from May 2027 (18 months after the Rules
+were notified on 14 Nov 2025). Keep logs and the personal data needed to investigate
+misuse for **one year** (rule 6). After a personal data breach, tell the affected
+people without delay and send the Data Protection Board a full report within
+**72 hours** (rule 7). The privacy page lists the rights, the grievance officer and
+the Board complaint route (rule 3). Erasure in the CRM also blanks the person's
+name, phone and email where they were typed into notes, tasks, tickets and quotes.
+
 **CERT-In Directions (April 2022):** keep logs for 180 days on storage in India
-(`LOG_CHANNEL=daily`, `LOG_DAILY_DAYS=180`, plus CloudWatch retention of 180 days if
-logs are shipped there); keep server clocks synced to NTP (Amazon Time Sync, IST
+(`LOG_CHANNEL=daily`, `LOG_DAILY_DAYS=365` covers this and the DPDP year, plus
+CloudWatch retention of 365 days if logs are shipped there; keep ALB access logs in
+an S3 bucket in Mumbai for the same time, as the app stores IPs only as hashes); keep server clocks synced to NTP (Amazon Time Sync, IST
 shown in the app); report cyber incidents to CERT-In within 6 hours of noticing
 them (incident@cert-in.org.in). Name who at HV does this before go-live.
 
@@ -112,6 +121,11 @@ baseline scan, SSL Labs and Mozilla Observatory, and `composer audit`. A VAPT by
 a CERT-In empanelled firm is recommended but not legally required for an
 internal CRM; it is HV's call and cost (for example if a PSU client asks). At handover everything moves to HV's own AWS
 and GitHub accounts.
+
+Scheduler (one cron line, `php artisan schedule:run` every minute) runs alerts,
+the monthly report and `crm:cleanup` (abandoned import files, old sign-in codes,
+expired trusted devices). Production must use a real mailer (SES): with
+`MAIL_MAILER=log` the admin sign-in codes would be written to the log file.
 
 Searches are sent by POST, so names, phones and emails never appear in URLs,
 browser history or access logs (DPDP).

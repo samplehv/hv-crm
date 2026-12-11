@@ -13,3 +13,5 @@ Artisan::command('inspire', function () {
 Schedule::command('crm:alerts')->hourly()->withoutOverlapping();
 Schedule::command('crm:alerts --summary')->dailyAt(config('crm.alerts.summary_time'))->timezone('Asia/Kolkata')->withoutOverlapping();
 Schedule::command('crm:monthly-report')->monthlyOn(config('crm.monthly_report.day'), config('crm.monthly_report.time'))->timezone('Asia/Kolkata')->withoutOverlapping();
+// Housekeeping: abandoned import files, old sign-in codes, expired trusted devices (C-5).
+Schedule::command('crm:cleanup')->dailyAt('02:30')->timezone('Asia/Kolkata')->withoutOverlapping();

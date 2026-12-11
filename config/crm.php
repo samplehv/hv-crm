@@ -90,6 +90,9 @@ return [
     ],
 
     // Fields a user can fill straight from the stage checklist.
+    // After a win these feed targets, incentives and reports; only admin/director change them (C-2).
+    'won_locked_fields' => ['value', 'final_value', 'client_id', 'pipeline', 'loa_number', 'loa_date', 'po_number', 'l1_position', 'technical_result', 'bid_submitted_on'],
+
     'inline_fields' => [
         'source', 'requirement_type', 'value', 'tender_ref', 'go_decision', 'survey_date', 'survey_engineer_id',
         'bid_submitted_on', 'technical_result', 'l1_position', 'final_value', 'loa_number', 'loa_date', 'po_number', 'handover_done',
@@ -147,7 +150,7 @@ return [
     'field' => [
         'visit_photo_required' => false,
         'visit_photos_max' => 6,
-        'photo_types' => ['jpg', 'jpeg', 'png', 'webp', 'heic'],
+        'photo_types' => ['jpg', 'jpeg', 'png', 'webp'], // HEIC can't be shown in browsers; phones convert to JPEG on upload (C-7)
     ],
     // {name} contact, {project}, {me} the engineer, {company}. Plain text only.
     'whatsapp_templates' => [
