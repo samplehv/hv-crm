@@ -24,6 +24,25 @@ class AuditC1Test extends TestCase
         $this->assertSame(2_00_000, $this->projA->fresh()->final_value);
     }
 
+    // C-2 re-check: won -> lost -> reopen is closed for non-supers
+    public function test_a_won_project_cannot_be_marked_lost_by_a_non_super(): void
+    {
+        $this->projA->forceFill(['stage' => 'won', 'closed_at' => now()])->save();
+        $this->as($this->engA)->post(route('projects.lost', $this->projA), ['lost_reason' => config('crm.lost_reasons')[0]])->assertSessionHasErrors('lost_reason');
+        $this->assertSame('won', $this->projA->fresh()->stage);
+        $this->as($this->director)->post(route('projects.lost', $this->projA), ['lost_reason' => config('crm.lost_reasons')[0]])->assertSessionHasNoErrors();
+        $this->assertSame('lost', $this->projA->fresh()->stage);
+    }
+
+    // F-31 re-check: export works when the person is on a project
+    public function test_export_includes_linked_projects(): void
+    {
+        $c = $this->makeContact('Sunita Rao', $this->engA, $this->client);
+        $this->projA->forceFill(['contact_id' => $c->id])->save();
+        $r = $this->as($this->admin)->post(route('admin.data.export', $c))->assertOk();
+        $this->assertStringContainsString($this->projA->name, $r->streamedContent());
+    }
+
     // C-3
     public function test_erasure_blanks_mentions_in_free_text(): void
     {

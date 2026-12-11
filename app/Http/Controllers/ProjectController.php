@@ -339,6 +339,11 @@ class ProjectController extends Controller
     public function lost(Request $request, Project $project)
     {
         $this->authorize('update', $project);
+        // A won deal can't be marked lost (then reopened) by a non-super: that would get round
+        // the won stage lock (F-10) and the locked figures (C-2).
+        if ($project->stage === 'won' && ! $request->user()->isSuper()) {
+            throw ValidationException::withMessages(['lost_reason' => 'This project is won. Only the director or admin can change that.']);
+        }
         $data = $request->validate([
             'lost_reason' => ['required', Rule::in(config('crm.lost_reasons'))],
             'winning_competitor_id' => ['nullable', 'integer'],

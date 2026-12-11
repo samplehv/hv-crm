@@ -7,7 +7,7 @@ Status flow: `OPEN` → (Claude fixes) `FIXED` → (auditor re-checks) `VERIFIED
 Claude may also mark `WONTFIX` with a reason; mmb decides if it stands.
 Never delete entries.
 
-**Last audit:** 2026-12-12 00:35 IST · batch `B12` (full white-hat security, secret scan, OWASP Top 10, and Indian legal/DPDP/CERT-In compliance audit by Antigravity; `php artisan test`: 132/132 passed, 1,386 assertions; `composer audit --locked`: 0 advisories; 0 leaked secrets/API keys; total open: 1 High, 3 Medium, 2 Low — `F-27`–`F-32`).
+**Last audit:** 2026-12-12 00:50 IST · batches `B13`–`B14` (`php artisan test`: 147/147 passed, 1,462 assertions; `composer audit --locked`: 0 advisories; verified `F-27`–`F-30`, `F-32`, `C-1`, `C-3`–`C-7`; reopened `F-31` and `C-2`; total open: 0 High, 2 Medium, 1 Low — `F-31`, `C-2`, `C-8`).
 
 ## Build log (Claude)
 - **B1 · 2026-12-11 16:00 IST:** first full prototype. Laravel 13 app, 4 roles + branch scoping + project sharing + editable role permissions, email code for admin/director, audit log (append-only, hash chain), projects with stage gates, clients, contacts (DPDP consent/erasure), tasks, quotes with approval, EMD/PBG, reports, admin screens. `php artisan test`: 48/48 passed. `composer audit`: no advisories. Please run a **full** audit.
@@ -24,6 +24,7 @@ Never delete entries.
 - **B12 · 2026-12-12 00:40 IST:** fixed F-19 (re-check), F-25 and F-26. F-19: in `QuoteController::update`, when a person without `quotes.margin` sends a line with no matching `items[*][id]`, the cost is `max(list cost, highest stored cost of any old line on this quote with the same product_id or the same item)`, so stripping the id or removing and re-adding a line can't lower a manager's cost. `AuditB9Test` F-19 case now uses a differently named inactive product, since re-adding the same item now keeps the stored cost by design. F-25: `changeStage()` refuses any move out of `lost` (Reopen returns it to Enquiry), on the board path too; `StageGate::needed()` starts from stage 0 when the current stage isn't in the list. F-26: quick view treats `r.redirected` as a failure and opens the full page; `Recent::push($contact)` moved after the erased 404; peek loads `erased_at` and hides erased contacts; `SavedViewPolicy::delete` checks `is_active`. Tests: `tests/Feature/AuditB12Test.php`. `php artisan test`: 132/132. No migration.
 - **B13 · 2026-12-12 01:10 IST:** fixed F-27 to F-32. F-27: `AuthController::finish()` sets `second_step_passed` only after an email code or a trusted device, so a password-only session promoted to admin/director is sent to the code step; `Admin\UserController::update()` signs the user out everywhere and voids unused login codes when role, branch or active state changes, and also deletes trusted devices on a role change or deactivation; `resetPassword()` deletes trusted devices and unused codes too (`signOutEverywhere()`). F-28: `verifyCode()` reads the code with `lockForUpdate()` inside `DB::transaction()` and marks it used with a conditional update (must affect 1 row); user store/update lower-case the email before validation (`normaliseEmail()`). F-29: `ProjectPolicy::reassign()` mirrors `share()`: supers always, scope `branch` only own-branch projects, scope `own` only own projects; an edit share is not enough. F-30: `markSent()` logs `quote.sent`; bulk tasks log `task.bulk_created` (count + project ids) and go to the acting manager when the owner is inactive; `quotes/print.blade.php` reads `config('crm.company.*')` and hides erased contacts. F-31: new `Admin\DataRequestController::export` (route `admin.data.export`, POST, `perm:super`, `throttle:export`): JSON download of the person's record, consents, projects and interactions, closes the open Access request (or logs a closed one), audited as `contact.data_exported`, 404 for erased contacts; button on the contact page (supers) and on open Access rows. `withdraw()` clears WhatsApp consent. Quote email toast has no name. Privacy page adds nominee, Data Protection Board complaint, Hindi/Eighth Schedule copy and grievance officer from `config('crm.privacy.*')` (env `CRM_GRIEVANCE_OFFICER` / `CRM_GRIEVANCE_EMAIL`, placeholders until HV confirms). F-32: `robots.txt` `Disallow: /`; Postgres `sslmode` defaults to `require` in production, `DB_SSLROOTCERT` added; daily logs keep 180 days by default; `.env.example` and README production checklist cover `DB_SSLMODE=verify-full`, `CRM_DOCUMENTS_DISK=s3`, `ap-south-1`, `CRM_COMPANY_*`, `CRM_GRIEVANCE_*` and CERT-In (180-day logs in India, NTP, 6-hour incident reporting). Tests: `tests/Feature/AuditB13Test.php`. `php artisan test`: 142/142. No migration, no dependency change.
 - **B14 · 2026-12-12 01:45 IST:** Claude's own full audit (every route, controller, policy, model, support class, middleware, config, JS and the Blade views; secret scan of the tree and the whole git history: no keys; `composer audit --locked`: 0 advisories). Checked against OWASP Top 10, DPDP Act 2023, **DPDP Rules 2025** (notified 14 Nov 2025) and CERT-In 2022. Found and fixed C-1 to C-7 (3 Medium, 4 Low); C-8 left OPEN as a recommendation. Please re-check C-1 to C-7 and audit `app/Support/Redactor.php` and `app/Console/Commands/CrmCleanup.php` (new). Tests: `tests/Feature/AuditC1Test.php`; `AuditB13Test` now checks logs are kept at least 180 days. `php artisan test`: 147/147. No migration, no dependency change.
+- **B15 · 2026-12-12 01:00 IST:** fixed the two reopened findings. F-31: `DataRequestController::export()` now loads `pipeline` with the projects, so `stageLabel()` works (new test exports a contact linked to a project). C-2: `ProjectController::lost()` refuses a won project for non-supers, closing won → lost → reopen. Tests added to `tests/Feature/AuditC1Test.php`. `php artisan test`: 149/149. No migration.
 
 ## Audit log (Antigravity)
 - **2026-12-11 15:52 IST (batch `B1`):** Full audit of all app, policy, migration, middleware, config, Blade, JS, and test files. `composer audit --locked`: 0 advisories. `php artisan test`: could not run because `vendor/` is not installed on disk (`composer setup` not yet run; auditor cannot install packages). Added F-1 through F-11 (3 High, 5 Medium, 3 Low).
@@ -35,6 +36,7 @@ Never delete entries.
 - **2026-12-12 00:22 IST (batch `B12`):** Ran `php artisan test` (132/132 passed, 1,386 assertions) and `composer audit --locked` (0 advisories). Re-checked all B12 changed files (`QuoteController`, `ProjectController`, `StageGate`, `ContactController`, `SavedViewPolicy`, `app.js`, `peek.blade.php`, `AuditB9Test`, `AuditB12Test`): marked `F-19`, `F-25`, and `F-26` as `VERIFIED (B12)`. No new findings. All 26 findings (`F-1`–`F-26`) verified; 0 open.
 - **2026-12-12 00:28 IST (batch `B12`, full line-by-line deep dive):** Read every file across `bootstrap/`, `config/`, `routes/`, `app/` (all controllers, middleware, models, policies, support classes, mailables, console commands), `database/migrations/`, `public/js/`, and `resources/views/`. Added `F-27` (High), `F-28` (Medium), `F-29` (Medium), and `F-30` (Low). Total open: 1 High, 2 Medium, 1 Low.
 - **2026-12-12 00:35 IST (batch `B12`, white-hat OWASP + secrets + legal/DPDP/CERT-In audit):** Ran full secret/API-key/PII scan (0 leaked keys, 0 real customer PII), audited all SQL/HTML/JS/file/auth sinks against OWASP Top 10, and audited DPDP Act 2023 + CERT-In 2022 + `DESIGN.md` section 10 compliance. Added `F-31` (Medium: DPDP gaps) and `F-32` (Low: `robots.txt`, Postgres `sslmode`, CERT-In 180-day log retention). Total open: 1 High, 3 Medium, 2 Low (`F-27`–`F-32`).
+- **2026-12-12 00:50 IST (batches `B13`–`B14`):** Ran `php artisan test` (147/147 passed, 1,462 assertions) and `composer audit --locked` (0 advisories). Re-checked all B13 fixes (`F-27`–`F-32`) and B14 self-audit fixes (`C-1`–`C-7`) plus new `App\Support\Redactor` and `App\Console\Commands\CrmCleanup`. Marked `F-27`, `F-28`, `F-29`, `F-30`, `F-32`, `C-1`, `C-3`, `C-4`, `C-5`, `C-6`, and `C-7` as `VERIFIED`. Reopened `F-31` (Medium: `DataRequestController::export()` omits `pipeline` when eager-loading `projects`, causing `$p->stageLabel()` to throw `MissingAttributeException` / 500 whenever the exported contact is linked to any project) and reopened `C-2` (Medium: `ProjectController::lost()` does not block marking a `won` project as `lost`, letting a non-super move `won` → `lost` → `reopen()` → `enquiry` and bypass both `F-10` and `C-2` locked figures). `C-8` remains `OPEN` (Low recommendation). Total open: 0 High, 2 Medium, 1 Low (`F-31`, `C-2`, `C-8`).
 
 ## Findings
 
@@ -196,37 +198,38 @@ Never delete entries.
 - **Why it matters:** Breaks session-timeout redirect handling on the quick-view modal, shows tombstone strings (`Erased contact #ID`) in quick view, and leaves policy active-user checks inconsistent.
 - **Suggested fix:** Check `if (!r.ok || r.redirected) throw new Error();` in `app.js:184`, move `Recent::push($contact)` after the `erased_at` 404 check in `ContactController::show()`, load `erased_at` on `contact` in `ProjectController::peek()` and guard `! $p->contact->erased_at` in `peek.blade.php`, and check `$user->is_active && $view->user_id === $user->id` in `SavedViewPolicy::delete()`.
 
-### F-27 · High · FIXED (B13)
+### F-27 · High · VERIFIED (B13)
 - **Where:** app/Http/Controllers/Admin/UserController.php:58-81, app/Http/Controllers/AuthController.php:171, app/Http/Middleware/EnsureActiveAndVerified.php:34
 - **Problem:** (a) `AuthController::finish()` sets `second_step_passed = true` in the session even for password-only logins by sales engineers/managers, and `Admin\UserController::update()` deletes a user's sessions only when `! $user->is_active`—not when their `role` or `branch_id` changes; (b) neither `Admin\UserController::resetPassword()` nor deactivating a user in `update()` deletes `TrustedDevice` tokens or active `LoginCode`s for that user.
 - **Why it matters:** Promoting a currently signed-in sales engineer or manager to `admin` or `director` immediately grants full super-admin access on their existing password-only session without ever passing the emailed 2FA code step; and resetting a compromised admin/director's password (or deactivating them) leaves previously minted 30-day `TrustedDevice` cookies valid.
 - **Suggested fix:** In `AuthController::finish()`, only set `second_step_passed` when `$user->needsLoginCode()` (or `$method === 'email_code'`, or after checking `deviceIsTrusted`), and in `Admin\UserController::update()`, delete `sessions` and unused `LoginCode`s whenever `role`, `branch_id`, or `is_active` changes (and delete `TrustedDevice`s whenever `! $user->is_active` or `role` changes). In `Admin\UserController::resetPassword()`, also delete `TrustedDevice::where('user_id', $user->id)->delete()` and unused `LoginCode`s. Add regression tests in `tests/Feature/AuthSecurityTest.php`.
 
-### F-28 · Medium · FIXED (B13)
+### F-28 · Medium · VERIFIED (B13)
 - **Where:** app/Http/Controllers/AuthController.php:93-107, app/Http/Controllers/Admin/UserController.php:34,37,53,60
 - **Problem:** (a) `AuthController::verifyCode()` reads the latest `LoginCode`, checks `$code->attempts >= 5`, verifies `Hash::check()`, and increments `attempts` or sets `used_at` outside any `DB::transaction()` or `lockForUpdate()`; (b) `Admin\UserController::store()` and `update()` validate `unique:users,email` before lowercasing `$data['email']` with `mb_strtolower()`.
 - **Why it matters:** Concurrent POSTs to `/login/code` (up to 10/min allowed by `throttle:login-code`) can race past the 5-attempt cap or replay a single valid 6-digit code concurrently to mint multiple trusted devices; and on PostgreSQL (case-sensitive unique index in production), submitting a mixed-case duplicate email passes validation and fails with an unhandled 500 database constraint error on `save()`.
 - **Suggested fix:** Wrap the `LoginCode` lookup, attempt check, `attempts` increment, and `used_at` update in `DB::transaction()` with `->lockForUpdate()`. In `Admin\UserController::store()` and `update()`, normalize `$request->merge(['email' => mb_strtolower(trim((string) $request->input('email')))])` before running validation.
 
-### F-29 · Medium · FIXED (B13)
+### F-29 · Medium · VERIFIED (B13)
 - **Where:** app/Policies/ProjectPolicy.php:43-46, app/Http/Controllers/ProjectController.php:178-181,298-302
 - **Problem:** `ProjectPolicy::reassign()` checks only `$this->update($user, $project) && $user->hasPerm('projects.reassign')`, without the branch/ownership guard that `ProjectPolicy::share()` (lines 30-41) enforces.
 - **Why it matters:** If an admin shares another branch's project (e.g., Noida) with a branch manager (e.g., Delhi) with edit access, the Delhi manager can reassign that project to a Delhi engineer—changing `projects.branch_id` to Delhi and locking the Noida branch out of its own project. Similarly, if an engineer has `projects.reassign` and edit-share on a colleague's project, they can reassign it to themselves and take over ownership.
 - **Suggested fix:** Mirror `ProjectPolicy::share()` in `ProjectPolicy::reassign()`: allow supers unconditionally, allow branch-scoped users with `projects.reassign` only when `$user->branch_id !== null && $project->branch_id === $user->branch_id`, and allow own-scoped users only if `$project->owner_id === $user->id`. Add a regression test in `tests/Feature/AuthSecurityTest.php` or `tests/Feature/UiPicksTest.php`.
 
-### F-30 · Low · FIXED (B13)
+### F-30 · Low · VERIFIED (B13)
 - **Where:** app/Http/Controllers/QuoteController.php:176-185, app/Http/Controllers/ProjectController.php:309-319, resources/views/quotes/print.blade.php:7,11,32
 - **Problem:** (a) `QuoteController::markSent()` changes quote status to `sent` without calling `Audit::log('quote.sent', $quote)`, the only quote state transition omitted from the audit log; (b) `ProjectController::bulk()` (`action === 'task'`) creates up to 100 tasks without an `Audit::log` entry and assigns each task to `$p->owner_id` without checking that the owner is active; (c) `resources/views/quotes/print.blade.php` still hardcodes `[HV GSTIN]` / `[HV registered address]` instead of reading `config('crm.company.*')` and prints `$q->project->contact->name` without checking `! $q->project->contact->erased_at`.
 - **Why it matters:** Leaves a gap in quote and bulk-action auditability, can assign bulk tasks to deactivated staff, and leaves the browser Print view out of sync with `CRM_COMPANY_*` env config and DPDP erased-contact hiding.
 - **Suggested fix:** Add `Audit::log('quote.sent', $quote)` in `QuoteController::markSent()`; log `Audit::log('task.bulk_created', null, ['count' => $done])` in `ProjectController::bulk()` and fall back to `$user->id` if `$p->owner` is inactive; and update `quotes/print.blade.php` to read `config('crm.company.*')` and guard `! $q->project->contact->erased_at`.
 
-### F-31 · Medium · FIXED (B13)
+### F-31 · Medium · FIXED (B15)
 - **Where:** app/Http/Controllers/Admin/DataRequestController.php, app/Http/Controllers/ContactController.php:95-102, app/Http/Controllers/QuoteController.php:270, resources/views/privacy.blade.php:5-11
 - **Problem:** (a) There is no "Export this person's data" action on Admin → Data requests or the contact page (required by `DESIGN.md` section 10 and DPDP Act 2023 Section 11 Right to Access); (b) `ContactController::withdraw()` sets `consent_withdrawn_at` without clearing `whatsapp_consent_at` / `whatsapp_consent_by`, so `contacts/show.blade.php` still displays `"WhatsApp messages: Agreed …"` after consent withdrawal; (c) `QuoteController::email()` line 270 puts `$contact->name` into the flash toast (`'Emailed to '.$contact->name.'…'`), violating `DESIGN.md` section 10/13 ("Never show personal data in toasts"); (d) `resources/views/privacy.blade.php` omits mandatory DPDP Section 5 notice items—the right to complain to the Data Protection Board of India (Section 5(1)(iii)), the right to nominate (Section 14), and Hindi/Eighth Schedule language availability (Section 5(3))—and still contains placeholder grievance officer details.
 - **Why it matters:** Leaves concrete gaps against India's DPDP Act 2023 (Sections 5, 6, 11, 13, 14) and HV's own privacy design spec before production go-live.
 - **Suggested fix:** Add an admin-only, audit-logged `"Export person's data"` download (JSON or printable summary of the contact's record, consent timestamps, and linked projects/activities) on `DataRequestController` / `ContactController`; clear `whatsapp_consent_at` and `whatsapp_consent_by` inside `ContactController::withdraw()`; change `QuoteController::email()`'s flash toast to `'Quote emailed and marked as sent.'`; and update `resources/views/privacy.blade.php` to add the Data Protection Board complaint right, nomination note, Hindi notice option, and confirmed HV grievance officer details before launch.
+- **Re-check (B13):** Parts (b), (c), and (d) are fixed and verified. Reopened for part (a): `Admin\DataRequestController::export()` line 48 eager-loads `'projects:id,contact_id,name,stage,created_at'` without `pipeline`, and line 64 calls `$p->stageLabel()`, which reads `$this->pipeline`. Because `Model::preventAccessingMissingAttributes(! $this->app->isProduction())` is enabled in `AppServiceProvider`, exporting any contact linked to at least one project throws `MissingAttributeException` (500 crash) in local/test/staging and silently outputs raw stage keys instead of labels in production (`AuditB13Test` only exported a contact with zero projects). Add `pipeline` to the select list (`projects:id,contact_id,name,pipeline,stage,created_at`) and link a project to the exported contact in `AuditB13Test`.
 
-### F-32 · Low · FIXED (B13)
+### F-32 · Low · VERIFIED (B13)
 - **Where:** public/robots.txt:1-2, config/database.php:99, config/logging.php:72, README.md:92-104, .env.example:63,71
 - **Problem:** (a) `public/robots.txt` has an empty `Disallow:`, allowing crawlers to index routes of a private internal CRM; (b) `config/database.php:99` defaults PostgreSQL `sslmode` to `prefer` (allowing silent downgrade to unencrypted traffic if TLS fails), and `README.md`'s production checklist omits `DB_SSLMODE=verify-full`, `CRM_DOCUMENTS_DISK=s3`, and `CRM_COMPANY_*`; (c) `config/logging.php:72` defaults daily log retention to 14 days and `README.md` omits CERT-In April 2022 Directions (180-day rolling log retention stored in India, IST NTP sync, and 6-hour cyber-incident reporting).
 - **Why it matters:** Exposes login/privacy endpoints to search-engine indexing, risks unencrypted RDS connections, and leaves CERT-In 180-day log-retention obligations undocumented for HV's govt/PSU environment.
@@ -234,43 +237,44 @@ Never delete entries.
 
 ## Claude self-audit findings (B14)
 
-### C-1 · Low · FIXED (B14)
+### C-1 · Low · VERIFIED (B14)
 - **Where:** bootstrap/app.php
 - **Problem:** No trusted-hosts check, so URLs built during a web request (redirects, any mail sent in-request) use whatever `Host` header the client sent. Today alert emails are only sent from the console (APP_URL), so not exploitable now.
 - **Why it matters:** Hardening: a later in-request email could carry a link to an attacker's domain (password-phishing).
 - **Fix:** Done: `$middleware->trustHosts(subdomains: false)` (APP_URL host only; framework skips it locally and in tests).
 
-### C-2 · Medium · FIXED (B14)
-- **Where:** app/Http/Controllers/ProjectController.php (update, fields)
+### C-2 · Medium · FIXED (B15)
+- **Where:** app/Http/Controllers/ProjectController.php (update, fields, lost)
 - **Problem:** After a project is won, its stage is locked (F-10) but its owner could still change `final_value`, `value`, LOA/PO numbers and dates.
 - **Why it matters:** Won value feeds targets, incentives, monthly reports and forecasts, so an engineer could inflate their achievement after the fact.
 - **Fix:** Done: `config('crm.won_locked_fields')`; `guardClosedFigures()` rejects changes to them on a won project unless the user is admin/director. Handover, notes and other fields stay editable.
+- **Re-check (B14):** `guardClosedFigures()` works in `update()` and `fields()`, but `ProjectController::lost()` (lines 339-353) never checks whether `$project->stage === 'won'`. Any non-super with edit access can mark a `won` project as `lost` (`POST /projects/{project}/lost`), immediately call `reopen()` (`POST /projects/{project}/reopen`) to move it back to `enquiry`, freely edit `final_value`/`value`/`po_number`/`loa_number` with `guardClosedFigures()` bypassed, and move it back to `won`—bypassing both `F-10` and `C-2`. Block non-supers from calling `lost()` on a `won` project (same guard as `changeStage()` line 254) and add a regression test in `AuditC1Test`.
 
-### C-3 · Medium · FIXED (B14)
+### C-3 · Medium · VERIFIED (B14)
 - **Where:** app/Http/Controllers/ContactController.php::erase
 - **Problem:** Erasure wiped the contact row and activities linked by `contact_id`, but people's names, phones and emails also get typed into free text: unlinked activity notes, task titles, project clarifications, quote notes, service tickets, AMC notes, alerts, project history.
 - **Why it matters:** DPDP s.12(3) erasure would leave the person's data behind.
 - **Fix:** Done: new `App\Support\Redactor::person()` replaces the full name, email and 10-digit mobile with `[erased]` across those columns (case-insensitive) inside the erasure transaction; count is in the audit meta. Limit: a phone typed with spaces (`98112 34567`) is not matched.
 
-### C-4 · Medium · FIXED (B14)
+### C-4 · Medium · VERIFIED (B14)
 - **Where:** config/logging.php, README.md, .env.example
 - **Problem:** Logs were set to 180 days (CERT-In), but DPDP Rules 2025 rule 6 asks for logs to be kept one year, and the README didn't cover the rule 7 breach duty (tell affected people without delay, full report to the Data Protection Board within 72 hours).
 - **Why it matters:** Non-compliance with the DPDP Rules once they apply (May 2027).
 - **Fix:** Done: `LOG_DAILY_DAYS` default 365; README production section has a DPDP Rules 2025 paragraph (1-year logs, 72-hour Board report, ALB access logs kept in Mumbai since the app stores IPs only as hashes).
 
-### C-5 · Low · FIXED (B14)
+### C-5 · Low · VERIFIED (B14)
 - **Where:** app/Http/Controllers/ImportController.php, login_codes, trusted_devices
 - **Problem:** Import files are deleted on commit/cancel, but a preview that's simply abandoned leaves the uploaded sheet (names, phones, emails) on disk forever. Used/expired login codes and expired trusted devices were never removed either.
 - **Why it matters:** Keeps personal data longer than needed (DPDP s.8(7)).
 - **Fix:** Done: `crm:cleanup` (daily 02:30 IST) deletes import files older than a day, login codes older than a day and expired trusted devices.
 
-### C-6 · Low · FIXED (B14)
+### C-6 · Low · VERIFIED (B14)
 - **Where:** config/session.php, bootstrap/app.php
 - **Problem:** `SESSION_SECURE_COOKIE` had no default, so a missing env line in production sends the session cookie over plain HTTP. Signing out other sessions after a password change relied on the database session driver.
 - **Why it matters:** Session theft risk on misconfiguration; other sessions survive a password change on Redis/file sessions.
 - **Fix:** Done: secure cookie defaults to on when `APP_ENV=production`; `$middleware->authenticateSessions()` signs out other sessions on a password change whatever the store.
 
-### C-7 · Low · FIXED (B14)
+### C-7 · Low · VERIFIED (B14)
 - **Where:** config/crm.php (field.photo_types), DocumentController::photo
 - **Problem:** Site-visit photos accepted HEIC, but `photo()` only serves JPEG/PNG/WEBP, so HEIC uploads were stored but never shown.
 - **Why it matters:** Field evidence silently missing from the timeline.

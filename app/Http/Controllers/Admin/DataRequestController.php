@@ -45,7 +45,7 @@ class DataRequestController extends Controller
     public function export(Request $request, Contact $contact)
     {
         abort_if($contact->erased_at, 404);
-        $contact->load(['client:id,name', 'projects:id,contact_id,name,stage,created_at', 'activities' => fn ($q) => $q->select('id', 'contact_id', 'project_id', 'type', 'outcome', 'body', 'created_at')]);
+        $contact->load(['client:id,name', 'projects:id,contact_id,name,pipeline,stage,created_at', 'activities' => fn ($q) => $q->select('id', 'contact_id', 'project_id', 'type', 'outcome', 'body', 'created_at')]);
 
         $data = [
             'exported_at' => now()->toIso8601String(),
