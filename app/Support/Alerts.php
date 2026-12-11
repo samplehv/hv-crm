@@ -5,6 +5,8 @@ namespace App\Support;
 use App\Mail\AlertsSummaryMail;
 use App\Mail\UrgentAlertMail;
 use App\Models\Alert;
+use App\Models\AmcContract;
+use App\Models\ServiceTicket;
 use App\Models\Guarantee;
 use App\Models\Project;
 use App\Models\Task;
@@ -78,6 +80,33 @@ class Alerts
             $count += self::add($t->assignee, 'task_overdue', "task:{$t->id}:".$today->toDateString(), $t->project, 'Overdue task: '.\Illuminate\Support\Str::limit($t->title, 120), collect([$t->project?->name, 'was due '.$t->due_on->format('d M Y')])->filter()->implode(' · '));
         }
 
+        // 5. AMC ending at 60, 30, 15, 7 days and on the day -> owner + branch managers. Weekly once ended.
+        $amcDays = config('crm.service.amc_renewal_days');
+        $amcs = AmcContract::with('client:id,name', 'owner')->where('status', 'active')->where('end_on', '<=', $today->copy()->addDays(max($amcDays))->toDateString())->get();
+        foreach ($amcs as $a) {
+            $days = (int) $today->diffInDays($a->end_on, false);
+            if (! in_array($days, $amcDays, true) && ! ($days < 0 && $now->isMonday())) {
+                continue;
+            }
+            $when = $days < 0 ? 'ended '.abs($days).' days ago' : ($days === 0 ? 'ends today' : "ends in $days days");
+            $people = collect([$a->owner]);
+            if ($a->branch_id) {
+                $people = $people->merge(User::where('is_active', true)->where('role', 'sales_manager')->where('branch_id', $a->branch_id)->get());
+            }
+            foreach ($people->filter()->unique('id') as $u) {
+                $count += self::add($u, 'amc_renewal', "amc:{$a->id}:{$days}:".($days < 0 ? $week : ''), null, "AMC $when: {$a->client?->name} · {$a->site}",
+                    'Value '.Money::short($a->value).'. Renew or close it.', $days <= 7, route('amc.show', $a, false));
+            }
+        }
+
+        // 6. Service tickets past their response time -> assignee (or owner); critical ones urgent. Once a day.
+        $late = ServiceTicket::with('assignee', 'owner', 'client:id,name')->whereIn('status', ['open', 'in_progress'])->whereNotNull('due_at')->where('due_at', '<', $now)->get();
+        foreach ($late as $t) {
+            $count += self::add($t->assignee ?? $t->owner, 'service_overdue', "svc:{$t->id}:".$today->toDateString(), null,
+                'Service ticket overdue: #'.$t->id.' '.\Illuminate\Support\Str::limit($t->title, 100), $t->client?->name.' · was due '.$t->due_at->format('d M, g:i a'),
+                $t->priority === 'critical', route('service.show', $t, false));
+        }
+
         return $count;
     }
 
@@ -96,7 +125,7 @@ class Alerts
         return $sent;
     }
 
-    private static function add(?User $user, string $kind, string $key, ?Project $project, string $title, ?string $detail = null, bool $urgent = false): int
+    private static function add(?User $user, string $kind, string $key, ?Project $project, string $title, ?string $detail = null, bool $urgent = false, ?string $link = null): int
     {
         if (! $user || ! $user->is_active) {
             return 0;
@@ -106,6 +135,7 @@ class Alerts
         }
         $a = new Alert(['kind' => $kind, 'dedupe_key' => $key, 'project_id' => $project?->id, 'title' => mb_substr($title, 0, 200), 'detail' => $detail, 'urgent' => $urgent]);
         $a->user_id = $user->id;
+        $a->link = $link;
         try {
             $a->save();
         } catch (QueryException) {

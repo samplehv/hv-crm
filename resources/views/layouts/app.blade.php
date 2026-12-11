@@ -11,8 +11,8 @@
     <meta name="robots" content="noindex, nofollow">
     <title>@yield('title', 'My Day') · HV CRM</title>
     <link rel="icon" href="{{ asset('favicon.png') }}">
-    <link rel="stylesheet" href="{{ asset('css/app.css') }}?v=1">
-    <script src="{{ asset('js/app.js') }}?v=1" defer></script>
+    <link rel="stylesheet" href="{{ asset('css/app.css') }}?v=8">
+    <script src="{{ asset('js/app.js') }}?v=8" defer></script>
 </head>
 <body data-idle="{{ config('crm.idle_timeout_minutes') }}" class="@yield('bodyclass')">
 <a class="skip" href="#main">Skip to content</a>
@@ -39,6 +39,7 @@
                     <a href="{{ route('contacts.create') }}">Contact</a>
                     @endcan
                     <a href="{{ route('tasks.index') }}#new-task">Task</a>
+                    @can('create', App\Models\ServiceTicket::class)<a href="{{ route('service.create') }}">Service ticket</a>@endcan
                 </div>
             </details>
             @endcan
@@ -56,6 +57,7 @@
                         <hr>
                     @endif
                     <a href="{{ route('targets.index') }}">{{ $u->isSuper() || $u->hasPerm('targets.set') ? 'Targets' : 'My target' }}</a>
+                    <a href="{{ route('products.index') }}">Price list</a>
                     @if ($u->hasPerm('import.data'))<a href="{{ route('import.index') }}">Import from Excel</a>@endif
                     <a href="{{ route('privacy') }}">Privacy notice</a>
                     <form method="post" action="{{ route('logout') }}">@csrf<button type="submit">Sign out</button></form>
@@ -71,6 +73,7 @@
         <a href="{{ route('tasks.index') }}" aria-current="{{ $tab('tasks') }}">Tasks</a>
         <a href="{{ route('approvals') }}" aria-current="{{ ($r === 'approvals' || str_starts_with($r, 'quotes')) ? 'page' : 'false' }}">Quotes &amp; approvals</a>
         <a href="{{ route('guarantees.index') }}" aria-current="{{ $tab('guarantees') }}">EMD &amp; PBG</a>
+        <a href="{{ route('service.index') }}" aria-current="{{ ($tab('service') === 'page' || $tab('amc') === 'page') ? 'page' : 'false' }}">Service &amp; AMC</a>
         @if ($u->hasPerm('reports.view'))<a href="{{ route('reports.index') }}" aria-current="{{ $tab('reports') }}">Reports</a>@endif
         @if ($u->isSuper())<a href="{{ route('admin.users.index') }}" aria-current="{{ $tab('admin') }}">Admin</a>@endif
     </nav>
@@ -99,6 +102,7 @@
             <a href="{{ route('tasks.index') }}#new-task">New task</a>
             <a href="{{ route('log.create') }}">Log a call or visit</a>
             <a href="{{ route('log.create', ['type' => 'site_visit']) }}">Site check-in</a>
+            @can('create', App\Models\ServiceTicket::class)<a href="{{ route('service.create') }}">New service ticket</a>@endcan
         </div>
     </details>
     <a href="{{ route('tasks.index') }}" aria-current="{{ $tab('tasks') }}">@include('partials.icon', ['i' => 'check'])Tasks</a>
@@ -109,6 +113,8 @@
             <a href="{{ route('contacts.index') }}">Contacts</a>
             <a href="{{ route('approvals') }}">Quotes &amp; approvals</a>
             <a href="{{ route('guarantees.index') }}">EMD &amp; PBG</a>
+            <a href="{{ route('service.index') }}">Service &amp; AMC</a>
+            <a href="{{ route('products.index') }}">Price list</a>
             @if ($u->hasPerm('reports.view'))<a href="{{ route('reports.index') }}">Reports</a>@endif
             @if ($u->isSuper())<a href="{{ route('admin.users.index') }}">Admin</a>@endif
         </div>

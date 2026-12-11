@@ -2,9 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Mail\QuoteMail;
+use App\Models\Contact;
+use App\Models\Product;
 use App\Models\Project;
 use App\Models\Quote;
 use App\Support\Audit;
+use App\Support\QuotePdf;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -18,13 +23,13 @@ class QuoteController extends Controller
         $this->authorize('update', $project);
         $quote = DB::transaction(function () use ($project, $request) {
             $latest = $project->quotes()->with('items')->first();
-            $q = new Quote(['discount_pct' => $latest->discount_pct ?? 0, 'valid_days' => $latest->valid_days ?? 30]);
+            $q = new Quote(['discount_pct' => $latest->discount_pct ?? 0, 'valid_days' => $latest->valid_days ?? 30, 'place_of_supply' => $latest->place_of_supply ?? null]);
             $q->project_id = $project->id;
             $q->revision = $latest ? $latest->revision + 1 : 0;
             $q->created_by = $request->user()->id;
             $q->save();
             foreach ($latest?->items ?? [] as $i) {
-                $q->items()->create($i->only(['section', 'description', 'make', 'unit', 'qty', 'rate', 'cost', 'gst_pct', 'position']));
+                $q->items()->create($i->only(['section', 'description', 'make', 'hsn', 'unit', 'qty', 'rate', 'cost', 'gst_pct', 'position', 'product_id']));
             }
             Audit::log('quote.created', $q, ['project_id' => $project->id]);
 
@@ -47,6 +52,9 @@ class QuoteController extends Controller
             'canApprove' => $request->user()->can('approve', $quote),
             'canSeeMargin' => $request->user()->hasPerm('quotes.margin'),
             'canSend' => $quote->status === 'approved' && $request->user()->can('update', $quote->project),
+            'canEmail' => $request->user()->can('email', $quote),
+            'emailTo' => $this->emailableContacts($request, $quote),
+            'products' => $request->user()->can('update', $quote) ? Product::where('active', true)->orderBy('section')->orderBy('name')->get() : collect(),
         ]);
     }
 
@@ -58,8 +66,11 @@ class QuoteController extends Controller
             'discount_pct' => ['required', 'numeric', 'min:0', 'max:60'],
             'valid_days' => ['required', 'integer', 'min:1', 'max:180'],
             'notes' => ['nullable', 'string', 'max:2000'],
+            'place_of_supply' => ['nullable', Rule::in(config('crm.states'))],
             'items' => ['array', 'max:300'],
             'items.*.id' => ['nullable', 'integer'],
+            'items.*.product_id' => ['nullable', 'integer'],
+            'items.*.hsn' => ['nullable', 'regex:/^\d{4,8}$/'],
             'items.*.section' => ['required', 'string', 'max:60'],
             'items.*.description' => ['nullable', 'string', 'max:300'],
             'items.*.make' => ['nullable', 'string', 'max:80'],
@@ -67,11 +78,12 @@ class QuoteController extends Controller
             'items.*.qty' => ['nullable', 'numeric', 'min:0', 'max:9999999'],
             'items.*.rate' => ['nullable', 'integer', 'min:0', 'max:9999999999'],
             'items.*.cost' => ['nullable', 'integer', 'min:0', 'max:9999999999'],
-            'items.*.gst_pct' => ['required', Rule::in(['0', '5', '12', '18', '28'])],
+            'items.*.gst_pct' => ['required', Rule::in(array_map('strval', config('crm.gst_rates')))],
         ]);
-        DB::transaction(function () use ($quote, $data, $canMargin) {
+        $products = Product::whereIn('id', collect($data['items'] ?? [])->pluck('product_id')->filter()->map(fn ($v) => (int) $v)->unique())->get()->keyBy('id');
+        DB::transaction(function () use ($quote, $data, $canMargin, $products) {
             $old = $quote->items()->get()->keyBy('id');
-            $quote->update(collect($data)->only(['discount_pct', 'valid_days', 'notes'])->all());
+            $quote->update(collect($data)->only(['discount_pct', 'valid_days', 'notes', 'place_of_supply'])->all());
             $quote->items()->delete();
             $pos = 0;
             foreach ($data['items'] ?? [] as $key => $row) {
@@ -81,8 +93,12 @@ class QuoteController extends Controller
                 // People without margin rights never see cost. Keep the stored cost only when the
                 // line is the same item (same id, description, make, unit). Anything else is new and
                 // uncosted, which sends the quote to the director (see Quote::approvalReasons).
-                $cost = $canMargin ? (int) ($row['cost'] ?? 0) : $this->keptCost($old->get((int) ($row['id'] ?? 0)), $row);
+                // A line picked from the price list carries the list cost, as long as it is still that item.
+                $product = $products->get((int) ($row['product_id'] ?? 0));
+                $product = $product && $this->sameItem($product->name, $product->make, $product->unit, $row) ? $product : null;
+                $cost = $canMargin ? (int) ($row['cost'] ?? 0) : ($product ? $product->cost : $this->keptCost($old->get((int) ($row['id'] ?? 0)), $row));
                 $quote->items()->create([
+                    'product_id' => $product?->id, 'hsn' => $row['hsn'] ?? null,
                     'section' => $row['section'], 'description' => $row['description'], 'make' => $row['make'] ?? null,
                     'unit' => $row['unit'], 'qty' => $row['qty'] ?? 0, 'rate' => $row['rate'] ?? 0, 'cost' => $cost,
                     'gst_pct' => $row['gst_pct'], 'position' => $pos++,
@@ -175,14 +191,65 @@ class QuoteController extends Controller
 
     private function keptCost(?\App\Models\QuoteItem $prev, array $row): int
     {
-        if (! $prev) {
-            return 0;
-        }
-        $same = trim((string) $prev->description) === trim((string) $row['description'])
-            && trim((string) $prev->make) === trim((string) ($row['make'] ?? ''))
-            && $prev->unit === $row['unit'];
+        return $prev && $this->sameItem($prev->description, $prev->make, $prev->unit, $row) ? (int) $prev->cost : 0;
+    }
 
-        return $same ? (int) $prev->cost : 0;
+    private function sameItem(?string $description, ?string $make, ?string $unit, array $row): bool
+    {
+        return trim((string) $description) === trim((string) $row['description'])
+            && trim((string) $make) === trim((string) ($row['make'] ?? ''))
+            && $unit === $row['unit'];
+    }
+
+    /** Contacts of this project's client the user can see, who can be contacted and have an email. */
+    private function emailableContacts(Request $request, Quote $quote)
+    {
+        if (! $request->user()->can('email', $quote)) {
+            return collect();
+        }
+
+        return Contact::visibleTo($request->user())->where('client_id', $quote->project->client_id)
+            ->whereNull('erased_at')->whereNull('consent_withdrawn_at')->whereNotNull('email')->orderBy('name')->get();
+    }
+
+    /** The quotation as a PDF file (same rules as print). */
+    public function pdf(Request $request, Quote $quote)
+    {
+        $this->authorize('view', $quote);
+        abort_unless(in_array($quote->status, ['approved', 'sent'], true) || $request->user()->can('update', $quote), 403);
+        Audit::log('quote.pdf', $quote);
+
+        return response(QuotePdf::render($quote), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="'.QuotePdf::filename($quote).'"',
+        ]);
+    }
+
+    /** Email the approved PDF to one of the client's contacts. Marks it sent. */
+    public function email(Request $request, Quote $quote)
+    {
+        $this->authorize('email', $quote);
+        $data = $request->validate([
+            'contact_id' => ['required', 'integer'],
+            'note' => ['nullable', 'string', 'max:1000'],
+            'cc_me' => ['nullable', 'boolean'],
+        ]);
+        $contact = $this->emailableContacts($request, $quote)->firstWhere('id', (int) $data['contact_id']);
+        if (! $contact || ! $contact->canBeContacted()) {
+            throw ValidationException::withMessages(['contact_id' => 'Pick a contact of this client who has an email and has not withdrawn consent.']);
+        }
+        $user = $request->user();
+        $mail = Mail::to($contact->email, $contact->name);
+        if ($request->boolean('cc_me')) {
+            $mail->cc($user->email, $user->name);
+        }
+        $mail->send(new QuoteMail($quote, $user, $contact->name, $data['note'] ?? null));
+
+        $quote->forceFill(['status' => 'sent', 'emailed_at' => now(), 'emailed_contact_id' => $contact->id])->save();
+        $this->timeline($quote, $quote->label().' emailed to '.$contact->name);
+        Audit::log('quote.emailed', $quote, ['contact_id' => $contact->id, 'cc_sender' => $request->boolean('cc_me')]);
+
+        return redirect()->route('quotes.show', $quote)->with('status', 'Emailed to '.$contact->name.'. Marked as sent.');
     }
 
     private function timeline(Quote $quote, string $text): void

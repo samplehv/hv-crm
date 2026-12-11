@@ -31,6 +31,7 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('app', fn (Request $r) => Limit::perMinute(240)->by('app|'.($r->user()?->id ?? $r->ip())));
         RateLimiter::for('uploads', fn (Request $r) => Limit::perMinute(20)->by('up:'.$r->user()?->id));
         RateLimiter::for('export', fn (Request $r) => Limit::perMinute(5)->by('export|'.$r->user()?->id));
+        RateLimiter::for('quote-mail', fn (Request $r) => Limit::perHour(20)->by('qmail|'.$r->user()?->id));
 
         Blade::directive('money', fn ($e) => "<?php echo e(\\App\\Support\\Money::full($e)); ?>");
         Blade::directive('moneyShort', fn ($e) => "<?php echo e(\\App\\Support\\Money::short($e)); ?>");

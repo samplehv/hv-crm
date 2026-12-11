@@ -338,6 +338,9 @@ dd.r{text-align:right}
 input.inl{height:32px;width:220px;font-size:13px!important}
 table.quote input.nin{width:96px;text-align:right}
 table.quote input.wide-in{min-width:220px}
+table.quote input.hsn-in{width:72px}
+table.quote select{min-width:64px}
+select.inl{height:32px;width:auto;max-width:420px;font-size:13px!important}
 .body{white-space:pre-line}
 
 /* B4: alerts, documents, import */

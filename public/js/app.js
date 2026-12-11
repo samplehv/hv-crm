@@ -115,6 +115,25 @@
     });
   }
 
+  // Quote editor: add a line from the price list (fills a new row from the option's data-*).
+  var pickBtn = $('[data-add-product]');
+  if (pickBtn) {
+    pickBtn.addEventListener('click', function () {
+      var sel = $('[data-product-pick]'); var opt = sel && sel.options[sel.selectedIndex];
+      if (!opt || !opt.value) return;
+      var tpl = document.getElementById('row-tpl'); var body = $('#quote-rows');
+      body.insertAdjacentHTML('beforeend', tpl.innerHTML.replace(/__i__/g, 'n' + Date.now()));
+      var row = body.lastElementChild;
+      function set(name, v) { var el = $('[name$="[' + name + ']"]', row); if (el && v != null) el.value = v; }
+      set('product_id', opt.value); set('description', opt.dataset.description); set('make', opt.dataset.make);
+      set('hsn', opt.dataset.hsn); set('unit', opt.dataset.unit); set('rate', opt.dataset.rate);
+      set('gst_pct', opt.dataset.gst); set('section', opt.dataset.section); set('qty', '1');
+      if (opt.dataset.cost !== undefined) set('cost', opt.dataset.cost);
+      sel.selectedIndex = 0;
+      var q = $('[name$="[qty]"]', row); if (q) { q.focus(); q.select(); }
+    });
+  }
+
   // Money inputs: show Indian grouping as you type (server strips non-digits).
   $all('input[data-money]').forEach(function (el) {
     function fmt() {

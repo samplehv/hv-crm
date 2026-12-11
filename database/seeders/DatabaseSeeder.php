@@ -154,10 +154,10 @@ class DatabaseSeeder extends Seeder
                 $q->save();
                 $scale = $value / 1000000;
                 $q->items()->createMany([
-                    ['section' => 'Outdoor units', 'description' => 'VRF outdoor unit 22 HP, inverter', 'make' => 'Make A', 'unit' => 'Nos', 'qty' => max(1, round($scale / 2)), 'rate' => 780000, 'cost' => 640000, 'gst_pct' => 28, 'position' => 0],
-                    ['section' => 'Indoor units', 'description' => 'Ceiling cassette indoor unit 2 TR', 'make' => 'Make A', 'unit' => 'Nos', 'qty' => max(2, round($scale * 2)), 'rate' => 68000, 'cost' => 55000, 'gst_pct' => 28, 'position' => 1],
-                    ['section' => 'Piping', 'description' => 'Copper refrigerant piping with insulation', 'make' => null, 'unit' => 'Rmt', 'qty' => round($scale * 40), 'rate' => 1450, 'cost' => 1150, 'gst_pct' => 18, 'position' => 2],
-                    ['section' => 'Installation', 'description' => 'Installation, testing and commissioning', 'make' => null, 'unit' => 'Job', 'qty' => 1, 'rate' => (int) round($value * 0.08), 'cost' => (int) round($value * 0.06), 'gst_pct' => 18, 'position' => 3],
+                    ['section' => 'Outdoor units', 'description' => 'VRF outdoor unit 22 HP, inverter', 'make' => 'Make A', 'hsn' => '8415', 'unit' => 'Nos', 'qty' => max(1, round($scale / 2)), 'rate' => 780000, 'cost' => 640000, 'gst_pct' => 18, 'position' => 0],
+                    ['section' => 'Indoor units', 'description' => 'Ceiling cassette indoor unit 2 TR', 'make' => 'Make A', 'hsn' => '8415', 'unit' => 'Nos', 'qty' => max(2, round($scale * 2)), 'rate' => 68000, 'cost' => 55000, 'gst_pct' => 18, 'position' => 1],
+                    ['section' => 'Piping', 'description' => 'Copper refrigerant piping with insulation', 'make' => null, 'hsn' => '7411', 'unit' => 'Rmt', 'qty' => round($scale * 40), 'rate' => 1450, 'cost' => 1150, 'gst_pct' => 18, 'position' => 2],
+                    ['section' => 'Installation', 'description' => 'Installation, testing and commissioning', 'make' => null, 'hsn' => '9954', 'unit' => 'Job', 'qty' => 1, 'rate' => (int) round($value * 0.08), 'cost' => (int) round($value * 0.06), 'gst_pct' => 18, 'position' => 3],
                 ]);
                 if ($n === 0) {
                     // A second revision waiting for the director: discount over 10%.
@@ -167,7 +167,7 @@ class DatabaseSeeder extends Seeder
                     $q2->status = 'pending';
                     $q2->submitted_at = now()->subHours(5);
                     $q2->save();
-                    foreach ($q->items as $it) { $q2->items()->create($it->only(['section', 'description', 'make', 'unit', 'qty', 'rate', 'cost', 'gst_pct', 'position'])); }
+                    foreach ($q->items as $it) { $q2->items()->create($it->only(['section', 'description', 'make', 'hsn', 'unit', 'qty', 'rate', 'cost', 'gst_pct', 'position'])); }
                 }
             }
             if ($pipe === 'tender' && $reached >= 3) {
@@ -215,7 +215,72 @@ class DatabaseSeeder extends Seeder
             }
         }
 
+        $this->afterSales($clients, $admin, $mgrD, $eng1, $eng2, $eng3);
+
         // Demo alerts for the bell icon (emails go to the log locally).
         \App\Support\Alerts::generate();
+    }
+
+    /** B8 demo: price list, AMC contracts and service tickets. */
+    private function afterSales(array $clients, User $admin, User $mgrD, User $eng1, User $eng2, User $eng3): void
+    {
+        $items = [
+            // name, make, section, unit, hsn, rate, cost
+            ['VRF outdoor unit 22 HP, inverter', 'Make A', 'Outdoor units', 'Nos', '8415', 780000, 640000],
+            ['VRF outdoor unit 16 HP, inverter', 'Make A', 'Outdoor units', 'Nos', '8415', 590000, 482000],
+            ['Ceiling cassette indoor unit 2 TR', 'Make A', 'Indoor units', 'Nos', '8415', 68000, 55000],
+            ['Ducted indoor unit 3 TR', 'Make A', 'Indoor units', 'Nos', '8415', 92000, 74500],
+            ['Hi-wall indoor unit 1.5 TR', 'Make B', 'Indoor units', 'Nos', '8415', 41000, 33000],
+            ['Air cooled screw chiller 200 TR', 'Make C', 'Outdoor units', 'Nos', '8415', 9800000, 8150000],
+            ['Air handling unit 10,000 CFM, double skin', 'Make D', 'Indoor units', 'Nos', '8415', 640000, 515000],
+            ['GI ducting, 24 gauge, fabricated and installed', null, 'Ducting', 'Sqm', '7308', 1350, 1020],
+            ['Copper refrigerant piping with insulation', null, 'Piping', 'Rmt', '7411', 1450, 1150],
+            ['Nitrile rubber insulation 19 mm', null, 'Insulation', 'Sqm', '4016', 980, 760],
+            ['Supply air diffuser 600 × 600, powder coated', null, 'Grilles & diffusers', 'Nos', '7610', 3200, 2400],
+            ['Central controller, touch screen', 'Make A', 'Controls', 'Nos', '9032', 145000, 118000],
+            ['Power cabling and isolators', null, 'Electrical', 'Lot', '8544', 85000, 66000],
+            ['Installation, testing and commissioning', null, 'Installation', 'Job', '9954', 250000, 185000],
+        ];
+        foreach ($items as $n => [$name, $make, $section, $unit, $hsn, $rate, $cost]) {
+            $p = new \App\Models\Product(['code' => 'HV-'.str_pad((string) ($n + 1), 3, '0', STR_PAD_LEFT), 'name' => $name, 'make' => $make, 'section' => $section, 'unit' => $unit, 'hsn' => $hsn, 'gst_pct' => 18, 'rate' => $rate, 'active' => true]);
+            $p->cost = $cost;
+            $p->save();
+        }
+
+        $amc = function (Client $c, string $site, string $equip, int $value, int $startDaysAgo, User $owner, ?string $no = null) {
+            $a = new \App\Models\AmcContract(['client_id' => $c->id, 'contract_no' => $no, 'site' => $site, 'equipment' => $equip, 'kind' => 'comprehensive',
+                'start_on' => today()->subDays($startDaysAgo), 'end_on' => today()->subDays($startDaysAgo)->addYear()->subDay(), 'value' => $value, 'visits_per_year' => 4]);
+            $a->status = 'active';
+            $a->owner_id = $owner->id;
+            $a->branch_id = $owner->branch_id;
+            $a->save();
+
+            return $a;
+        };
+        $a1 = $amc($clients[0], 'OPD and ward blocks', '2 × 200 TR screw chillers, 18 AHUs', 1840000, 334, $eng1, 'NIMS/AMC/2025-26');
+        $a2 = $amc($clients[6], 'Banquet and guest rooms', '64 VRF indoor units, 6 outdoor units', 620000, 120, $eng2, 'HAG/PO/7781');
+        $a3 = $amc($clients[2], 'Corporate office', '22 ducted splits', 380000, 200, $eng3);
+        $a4 = $amc($clients[4], 'Tower A common areas', '4 AHUs, 1 × 120 TR chiller', 940000, 30, $eng1);
+
+        $ticket = function (Client $c, ?\App\Models\AmcContract $a, string $kind, string $title, string $priority, string $status, int $hoursAgo, ?User $to, User $owner, ?string $done = null) {
+            $t = new \App\Models\ServiceTicket(['client_id' => $c->id, 'amc_contract_id' => $a?->id, 'kind' => $kind, 'title' => $title, 'priority' => $priority]);
+            $t->status = $status;
+            $t->owner_id = $owner->id;
+            $t->branch_id = $owner->branch_id;
+            $t->assigned_to = $to?->id;
+            $t->created_at = now()->subHours($hoursAgo);
+            $t->due_at = \App\Models\ServiceTicket::dueFrom($priority, $t->created_at);
+            if ($done) {
+                $t->resolution = $done;
+                $t->resolved_at = now()->subHours(max(0, $hoursAgo - 6));
+            }
+            $t->save();
+        };
+        $ticket($clients[0], $a1, 'complaint', 'Chiller 2 tripping on high pressure', 'critical', 'in_progress', 6, $eng1, $mgrD);
+        $ticket($clients[0], $a1, 'pm_visit', 'Quarterly PM visit · OPD and ward blocks', 'normal', 'resolved', 240, $eng1, $eng1, 'Cleaned condenser coils, checked refrigerant charge, replaced 6 AHU filters.');
+        $ticket($clients[0], $a1, 'pm_visit', 'Quarterly PM visit · OPD and ward blocks', 'normal', 'closed', 1900, $eng1, $eng1, 'Routine PM done.');
+        $ticket($clients[6], $a2, 'complaint', 'Banquet hall 2 not cooling', 'high', 'open', 30, $eng2, $eng2);
+        $ticket($clients[2], $a3, 'complaint', 'Water leak from ducted unit, 3rd floor', 'normal', 'open', 10, $eng3, $eng3);
+        $ticket($clients[4], null, 'complaint', 'Noise from AHU-3 (no AMC, chargeable)', 'low', 'open', 20, null, $eng1);
     }
 }

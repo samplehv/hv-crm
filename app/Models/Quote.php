@@ -8,11 +8,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Quote extends Model
 {
-    protected $fillable = ['discount_pct', 'valid_days', 'notes'];
+    protected $fillable = ['discount_pct', 'valid_days', 'notes', 'place_of_supply'];
 
     protected function casts(): array
     {
-        return ['submitted_at' => 'datetime', 'decided_at' => 'datetime', 'discount_pct' => 'float'];
+        return ['submitted_at' => 'datetime', 'decided_at' => 'datetime', 'emailed_at' => 'datetime', 'discount_pct' => 'float'];
     }
 
     public const STATUS = ['draft' => 'Draft', 'pending' => 'Waiting for approval', 'approved' => 'Approved', 'rejected' => 'Rejected', 'sent' => 'Sent to client'];
@@ -49,6 +49,40 @@ class Quote extends Model
 
         return ['gross' => $gross, 'discount' => $discount, 'taxable' => $taxable, 'gst' => $gst, 'total' => $taxable + $gst, 'cost' => $cost, 'margin_pct' => $margin];
     }
+
+    /** Intra-state supply (same state as HV) = CGST + SGST; otherwise IGST. */
+    public function isInterState(): bool
+    {
+        return ($this->place_of_supply ?: config('crm.company.state')) !== config('crm.company.state');
+    }
+
+    /**
+     * GST by rate for the tax invoice style summary.
+     *
+     * @return array<int, array{rate: float, taxable: int, tax: int}>
+     */
+    public function gstBreakup(): array
+    {
+        $factor = 1 - ($this->discount_pct / 100);
+        $rows = [];
+        foreach ($this->items as $i) {
+            $key = (string) (float) $i->gst_pct;
+            $taxable = (int) round($i->qty * $i->rate * $factor);
+            $rows[$key] ??= ['rate' => (float) $i->gst_pct, 'taxable' => 0, 'tax' => 0];
+            $rows[$key]['taxable'] += $taxable;
+            $rows[$key]['tax'] += (int) round($taxable * $i->gst_pct / 100);
+        }
+        ksort($rows, SORT_NUMERIC);
+
+        return array_values($rows);
+    }
+
+    public function reference(): string
+    {
+        return 'HV/'.$this->project_id.'/'.$this->label();
+    }
+
+    public function emailedContact(): BelongsTo { return $this->belongsTo(Contact::class, 'emailed_contact_id'); }
 
     /**
      * Reasons this quote needs director/admin approval (empty = none needed).

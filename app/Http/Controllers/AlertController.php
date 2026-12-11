@@ -22,6 +22,10 @@ class AlertController extends Controller
         if ($alert->project_id && $alert->project && $request->user()->can('view', $alert->project)) {
             return redirect()->route('projects.show', $alert->project_id);
         }
+        // Links are written by Alerts::generate() as in-app paths only; never follow anything else.
+        if ($alert->link && str_starts_with($alert->link, '/') && ! str_starts_with($alert->link, '//')) {
+            return redirect($alert->link);
+        }
 
         return redirect()->route('alerts.index');
     }

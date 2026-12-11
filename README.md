@@ -54,7 +54,7 @@ composer audit
 ## What's in it
 - **My Day:** follow-ups due, bids due this week, approvals waiting, EMD/PBG alerts, stale projects, pipeline numbers with a trend line.
 - **Projects:** tender (8 stages) and direct (5 stages) pipelines, card list or board, saved views (mine, bids this week, no activity 14 days, won, lost). Project page: highlights, stage bar, "to move to the next stage, fill…" checklist with inline fields and tips, activity log (call, WhatsApp, visit with GPS, note) with next follow-up, tasks, quotes, EMD/PBG, and access/sharing.
-- **Quotes (BOQ):** revisions R0, R1…, sections, GST, discount, margin (managers/admin only), print/PDF. Over 10% discount, over ₹50 lakh, or margin under 12% goes to the director; nobody approves their own quote. Approved revisions are locked.
+- **Quotes (BOQ):** revisions R0, R1…, sections, HSN codes, GST, discount, margin (managers/admin only), print, and a real PDF download (dompdf) with HV letterhead, CGST+SGST or IGST from the place of supply, a GST summary by rate and the amount in words. Lines can be added from the **price list** (avatar menu or Menu > Price list), which carries the list cost even for people who can't see cost. Approved quotes can be **emailed** as a PDF to one of the client's contacts (only contacts with an email who haven't withdrawn consent; reply-to is the sender; logged; marks the quote sent). Over 10% discount, over ₹50 lakh, or margin under 12% goes to the director; nobody approves their own quote. Approved revisions are locked.
 - **Clients:** clients, consultants (projects specified, win rate) and competitors (who beat us).
 - **Contacts:** call / WhatsApp / email buttons, consent and source panel, consent withdrawal, erasure (admin/director).
 - **Reports:** pipeline by stage, lost reasons, win rate by sector, competitors, consultants, pipeline by owner, "what changed this week" for the Monday review, logged Excel (CSV) export.
@@ -62,6 +62,7 @@ composer audit
 - **Documents:** per-project files (tender, BOQ, drawings, quotation, PO/LOA, EMD/PBG, photos; PDF, Excel, Word, images, DWG up to 25 MB). Stored privately, downloaded only by people who can see the project, every download logged. Only admin/director can remove a file (soft delete, logged). "Won" needs a PO / LOA document.
 - **Field team:** "Site check-in" on a project (or + > Site check-in on a phone) records GPS and up to 6 site photos, shown as thumbnails in the activity log. One-screen "Log a call or visit" page. WhatsApp message templates (site visit, quote follow-up, pre-bid queries, thank you) open WhatsApp on the engineer's phone with the text filled in; they appear only after the contact's WhatsApp consent is recorded (DPDP), and switch off if consent is withdrawn. Template texts are in `config/crm.php`.
 - **Management:** Targets page (avatar menu or Reports): monthly order-value targets per person for the April-March year, set by admin/director, and by managers for their own engineers; progress for this month, last month, quarter or year (everyone sees only their scope; engineers see their own). Win/loss analysis by lost reason, competitor, client sector, requirement type, branch, owner or lead source. Monthly report page (print or save as PDF) and an email to director and admin on the 1st with the headline numbers and the link (`php artisan crm:monthly-report` to send it now).
+- **Service & AMC:** AMC contracts per client and site (comprehensive or labour only, value, PM visits a year), PM visits done vs due, one-click renewal for the next year, reminders at 60/30/15/7 days and on the end date to the owner and branch manager. Service tickets (complaints and PM visits) with priority, response target (critical 4 h, high 24 h, normal 48 h, low 96 h), assignee, status, and a note needed to resolve; overdue tickets alert the assignee (critical ones by email at once). Same visibility as projects; the assignee also sees the ticket.
 - **Excel import:** clients, contacts and projects from .xlsx or .csv (template provided). Preview first, nothing saved until confirmed; merges existing clients/contacts, skips existing projects. Permission "Import from Excel" (admin/director by default).
 - **Admin:** users (activate, role, branch, password reset, forget devices), roles and permissions matrix, branches, audit log with tamper check, DPDP data requests.
 
@@ -79,12 +80,14 @@ with their branch engineers (view only or edit).
 - Screens say **Project** and **Client** (mmb, 11 Dec 2026).
 - Idle sign-out after 30 minutes (E7). Alert rules and timing as in J1-J3; documents J4-J6; import J7-J8.
 - Clients (companies) are visible branch-wide; contacts (people) follow the record scope, because they hold personal data.
-- Quote PDF uses placeholders for HV's GSTIN, address and signatory (C4).
+- Quote PDF uses placeholders for HV's GSTIN, address, phone and email (C4, K1): set `CRM_COMPANY_*` in `.env`. HV's state is Delhi, so Delhi supplies get CGST+SGST and others IGST (K2).
+- GST rates offered: 0, 5, 18 and 40% under GST 2.0, plus 12 and 28% for older quotes. Air conditioners (HSN 8415) and services are 18% since 22 Sep 2025.
+- AMC and service rules as in K5-K10: response targets by priority, reminder days, engineers can assign tickets only to themselves.
 
 ## Not in the prototype yet
-Passkeys for the admin, rate library, Hindi UI, WhatsApp Business API, virus
+Passkeys for the admin, Hindi UI, tender tracker (pre-bid dates, corrigenda) and competitor L1 prices (held off), WhatsApp Business API, virus
 scanning of uploads (add ClamAV or an AWS scanner in production).
-The monthly report is a print-friendly page (Save as PDF) rather than an emailed PDF attachment, to avoid adding a PDF library.
+The monthly report is still a print-friendly page (Save as PDF); quotes use dompdf for real PDFs.
 
 ## Production checklist (AWS Mumbai)
 `APP_ENV=production`, `APP_DEBUG=false`, `LOG_LEVEL=info`,

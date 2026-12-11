@@ -6,9 +6,12 @@ use App\Http\Controllers\ClientController;
 use App\Http\Controllers\ContactController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\GuaranteeController;
+use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\QuoteController;
 use App\Http\Controllers\AlertController;
+use App\Http\Controllers\AmcController;
+use App\Http\Controllers\ServiceController;
 use App\Http\Controllers\DocumentController;
 use App\Http\Controllers\ImportController;
 use App\Http\Controllers\QuickLogController;
@@ -80,7 +83,31 @@ Route::middleware(['auth', 'crm', 'throttle:app'])->group(function () {
     Route::post('/quotes/{quote}/decide', [QuoteController::class, 'decide'])->name('quotes.decide');
     Route::post('/quotes/{quote}/sent', [QuoteController::class, 'markSent'])->name('quotes.sent');
     Route::get('/quotes/{quote}/print', [QuoteController::class, 'print'])->name('quotes.print');
+    Route::get('/quotes/{quote}/pdf', [QuoteController::class, 'pdf'])->middleware('throttle:export')->name('quotes.pdf');
+    Route::post('/quotes/{quote}/email', [QuoteController::class, 'email'])->middleware('throttle:quote-mail')->name('quotes.email');
     Route::get('/approvals', [QuoteController::class, 'approvals'])->name('approvals');
+    Route::get('/price-list', [ProductController::class, 'index'])->name('products.index');
+    Route::middleware('perm:catalogue.edit')->group(function () {
+        Route::get('/price-list/create', [ProductController::class, 'create'])->name('products.create');
+        Route::post('/price-list', [ProductController::class, 'store'])->name('products.store');
+        Route::get('/price-list/{product}/edit', [ProductController::class, 'edit'])->name('products.edit');
+        Route::put('/price-list/{product}', [ProductController::class, 'update'])->name('products.update');
+    });
+
+    Route::get('/amc', [AmcController::class, 'index'])->name('amc.index');
+    Route::get('/amc/create', [AmcController::class, 'create'])->name('amc.create');
+    Route::post('/amc', [AmcController::class, 'store'])->name('amc.store');
+    Route::get('/amc/{amc}', [AmcController::class, 'show'])->name('amc.show');
+    Route::get('/amc/{amc}/edit', [AmcController::class, 'edit'])->name('amc.edit');
+    Route::put('/amc/{amc}', [AmcController::class, 'update'])->name('amc.update');
+    Route::post('/amc/{amc}/renew', [AmcController::class, 'renew'])->name('amc.renew');
+    Route::get('/service', [ServiceController::class, 'index'])->name('service.index');
+    Route::get('/service/create', [ServiceController::class, 'create'])->name('service.create');
+    Route::post('/service', [ServiceController::class, 'store'])->name('service.store');
+    Route::get('/service/{ticket}', [ServiceController::class, 'show'])->name('service.show');
+    Route::get('/service/{ticket}/edit', [ServiceController::class, 'edit'])->name('service.edit');
+    Route::put('/service/{ticket}', [ServiceController::class, 'update'])->name('service.update');
+    Route::post('/service/{ticket}/status', [ServiceController::class, 'status'])->name('service.status');
 
     Route::get('/guarantees', [GuaranteeController::class, 'index'])->name('guarantees.index');
     Route::put('/guarantees/{guarantee}', [GuaranteeController::class, 'update'])->name('guarantees.update');

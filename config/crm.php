@@ -34,6 +34,9 @@ return [
         'export.data' => ['label' => 'Export to Excel (logged)', 'defaults' => ['sales_manager' => false, 'sales_engineer' => false]],
         'targets.set' => ['label' => 'Set monthly targets (own branch engineers)', 'defaults' => ['sales_manager' => true, 'sales_engineer' => false]],
         'import.data' => ['label' => 'Import clients, contacts and projects from Excel', 'defaults' => ['sales_manager' => false, 'sales_engineer' => false]],
+        'service.edit' => ['label' => 'Add and update AMCs and service tickets', 'defaults' => ['sales_manager' => true, 'sales_engineer' => true]],
+        'catalogue.edit' => ['label' => 'Edit the price list', 'defaults' => ['sales_manager' => false, 'sales_engineer' => false]],
+        'quotes.email' => ['label' => 'Email approved quotes to clients (logged)', 'defaults' => ['sales_manager' => true, 'sales_engineer' => true]],
     ],
 
     // ASSUMPTION (B4): the 8 tender stages as drafted for Amit. "requires" lists
@@ -102,6 +105,8 @@ return [
     'activity_types' => ['call' => 'Call', 'whatsapp' => 'WhatsApp', 'meeting' => 'Meeting', 'site_visit' => 'Site visit', 'email' => 'Email', 'note' => 'Note'],
     'outcomes' => ['Connected', 'No answer', 'Call back', 'Interested', 'Sent details', 'Not interested'],
     'guarantee_modes' => ['DD', 'BG', 'Online', 'FDR', 'Exempt (MSE)'],
+    // GST 2.0 (from 22 Sep 2025): most HVAC goods (HSN 8415) and services are 18%. 12 and 28 kept for older quotes.
+    'gst_rates' => [0, 5, 12, 18, 28, 40],
     'units' => ['Nos', 'Set', 'TR', 'Rmt', 'Sqm', 'Kg', 'Lot', 'Job'],
     'quote_sections' => ['Outdoor units', 'Indoor units', 'Ducting', 'Piping', 'Insulation', 'Grilles & diffusers', 'Electrical', 'Controls', 'Installation', 'General'],
 
@@ -149,6 +154,25 @@ return [
         'thanks' => ['label' => 'Thank you after meeting', 'text' => "Thank you for your time today, {name} ji. As discussed, we will share the details for {project} shortly. Regards, {me}, {company}."],
     ],
     'company_name' => env('CRM_COMPANY_NAME', 'HV Airconditioning'),
+
+    // Letterhead and GST details on quotes. Placeholders until HV confirms them (K1).
+    'company' => [
+        'legal_name' => env('CRM_COMPANY_LEGAL_NAME', 'HV Airconditioning Systems Pvt. Ltd.'),
+        'gstin' => env('CRM_COMPANY_GSTIN', '[HV GSTIN]'),
+        'address' => env('CRM_COMPANY_ADDRESS', '[HV registered address]'),
+        'state' => env('CRM_COMPANY_STATE', 'Delhi'), // same state as place of supply = CGST + SGST, else IGST
+        'phone' => env('CRM_COMPANY_PHONE', '[HV phone]'),
+        'email' => env('CRM_COMPANY_EMAIL', '[HV sales email]'),
+        'quote_terms' => "Prices are ex-works unless stated. GST extra as shown.\nPayment: as agreed in the order.\nDelivery: 4 to 6 weeks from a clear order and advance.\nWarranty: as per manufacturer, from the date of commissioning.",
+    ],
+
+    'states' => ['Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chhattisgarh', 'Delhi', 'Goa', 'Gujarat', 'Haryana', 'Himachal Pradesh', 'Jammu and Kashmir', 'Jharkhand', 'Karnataka', 'Kerala', 'Ladakh', 'Madhya Pradesh', 'Maharashtra', 'Manipur', 'Meghalaya', 'Mizoram', 'Nagaland', 'Odisha', 'Puducherry', 'Punjab', 'Rajasthan', 'Sikkim', 'Tamil Nadu', 'Telangana', 'Tripura', 'Uttar Pradesh', 'Uttarakhand', 'West Bengal', 'Andaman and Nicobar Islands', 'Chandigarh', 'Dadra and Nagar Haveli and Daman and Diu', 'Lakshadweep'],
+
+    // After-sales. ASSUMPTION (K-questions): response targets by priority, AMC reminder days.
+    'service' => [
+        'sla_hours' => ['critical' => 4, 'high' => 24, 'normal' => 48, 'low' => 96],
+        'amc_renewal_days' => [60, 30, 15, 7, 0],
+    ],
 
     // ASSUMPTION (J13-J17): monthly targets by order value (and optional order count) per
     // person, on the April-March year; managers see their own branch; monthly report to
