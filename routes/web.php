@@ -68,7 +68,7 @@ Route::middleware(['auth', 'crm', 'throttle:app'])->group(function () {
         Route::get('/import', [ImportController::class, 'index'])->name('import.index');
         Route::get('/import/template', [ImportController::class, 'template'])->name('import.template');
         Route::post('/import/preview', [ImportController::class, 'preview'])->middleware('throttle:uploads')->name('import.preview');
-        Route::post('/import/commit', [ImportController::class, 'commit'])->name('import.commit');
+        Route::post('/import/commit', [ImportController::class, 'commit'])->middleware('throttle:uploads')->name('import.commit');
         Route::post('/import/cancel', [ImportController::class, 'cancel'])->name('import.cancel');
     });
     Route::post('/projects/{project}/guarantees', [GuaranteeController::class, 'store'])->name('guarantees.store');

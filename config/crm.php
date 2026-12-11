@@ -130,6 +130,8 @@ return [
         'categories' => ['tender' => 'Tender document', 'boq' => 'BOQ', 'drawing' => 'Drawing', 'quote' => 'Quotation', 'po' => 'PO / LOA', 'guarantee' => 'EMD / PBG', 'photo' => 'Site photo', 'other' => 'Other'],
         'extensions' => ['pdf', 'xlsx', 'xls', 'csv', 'docx', 'doc', 'jpg', 'jpeg', 'png', 'webp', 'dwg', 'dxf'],
         'max_kb' => 25 * 1024,
+        // Production: a private S3 bucket in ap-south-1 (Mumbai). Locally: storage/app/private.
+        'disk' => env('CRM_DOCUMENTS_DISK', 'local'),
     ],
 
     // ASSUMPTION (J9-J12): site visit photo optional; WhatsApp from the engineer's own
@@ -155,6 +157,9 @@ return [
 
     // ASSUMPTION (J7-J8): import merges by client name / contact phone or email, skips
     // a project that already exists for that client, owner = "Owner email" column or the importer.
+    // Where a contact's details came from (DPDP). "Imported (HV records)" is set by Excel import.
+    'contact_sources' => ['Visiting card', 'Tender document', 'Phone call', 'Website', 'Referral', 'Site visit', 'Email', 'Imported (HV records)', 'Other'],
+
     'import' => ['max_rows' => 2000, 'max_kb' => 5 * 1024],
     'alert_days' => [30, 15, 7],
 

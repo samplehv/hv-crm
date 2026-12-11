@@ -14,7 +14,7 @@ class DocumentStore
     public static function store(Project $project, UploadedFile $file, string $category, User $user, ?int $activityId = null): Document
     {
         $ext = strtolower($file->getClientOriginalExtension());
-        $path = $file->storeAs('projects/'.$project->id, Str::random(40).'.'.$ext, 'local');
+        $path = $file->storeAs('projects/'.$project->id, Str::random(40).'.'.$ext, config('crm.documents.disk'));
         $doc = new Document(['category' => $category]);
         $doc->project_id = $project->id;
         $doc->activity_id = $activityId;

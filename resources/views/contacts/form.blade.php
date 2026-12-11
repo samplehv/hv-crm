@@ -12,7 +12,7 @@
     </div>
     <fieldset><legend>Where this came from (privacy law)</legend>
     <div class="fgrid">
-        <div class="field"><label for="source">Source <span class="req">*</span></label><select id="source" name="source" required><option value="">Choose…</option>@foreach (['Visiting card', 'Tender document', 'Phone call', 'Website', 'Referral', 'Site visit', 'Email', 'Other'] as $s)<option @selected(old('source', $c->source) === $s)>{{ $s }}</option>@endforeach</select></div>
+        <div class="field"><label for="source">Source <span class="req">*</span></label><select id="source" name="source" required><option value="">Choose…</option>@foreach (config('crm.contact_sources') as $s)<option @selected(old('source', $c->source) === $s)>{{ $s }}</option>@endforeach</select></div>
         <div class="field"><label for="collected_on">Collected on</label><input id="collected_on" type="date" name="collected_on" value="{{ old('collected_on', optional($c->collected_on)->format('Y-m-d')) }}"></div>
         <div class="field wide"><label for="purpose">Purpose</label><input id="purpose" name="purpose" value="{{ old('purpose', $c->purpose ?? 'Sales follow-up for HVAC projects') }}" maxlength="160"><div class="help">Only collect work details. Don't store Aadhaar, PAN or bank details here.</div></div>
     </div></fieldset>

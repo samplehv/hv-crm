@@ -15,6 +15,8 @@ class SheetReader
 {
     private const MAX_UNZIPPED = 40 * 1024 * 1024;
 
+    private const MAX_COLUMNS = 100;
+
     /** @return array<int, array<string, string>> rows (1-based sheet row => [header => value]) */
     public static function read(string $path, string $ext, int $maxRows): array
     {
@@ -67,23 +69,36 @@ class SheetReader
         if ($zip->open($path, ZipArchive::RDONLY) !== true) {
             throw new RuntimeException('This is not a valid Excel (.xlsx) file.');
         }
-        if ($zip->numFiles > 2000) {
-            throw new RuntimeException('This Excel file is too complex. Save it as a simple .xlsx or .csv.');
-        }
-        $total = 0;
-        for ($i = 0; $i < $zip->numFiles; $i++) {
-            $total += (int) ($zip->statIndex($i)['size'] ?? 0);
-        }
-        if ($total > self::MAX_UNZIPPED) {
-            throw new RuntimeException('This Excel file is too large once opened. Remove other sheets or images.');
+        try {
+            if ($zip->numFiles > 2000) {
+                throw new RuntimeException('This Excel file is too complex. Save it as a simple .xlsx or .csv.');
+            }
+            // Real decompressed bytes are counted while reading (the zip header sizes can lie).
+            $budget = self::MAX_UNZIPPED;
+            $sharedXml = $zip->locateName('xl/sharedStrings.xml') !== false ? self::entry($zip, 'xl/sharedStrings.xml', $budget) : null;
+            $sheetName = $zip->locateName('xl/worksheets/sheet1.xml') !== false ? 'xl/worksheets/sheet1.xml' : null;
+            if ($sheetName === null) {
+                for ($i = 0; $i < $zip->numFiles; $i++) {
+                    $name = (string) $zip->getNameIndex($i);
+                    if (preg_match('#^xl/worksheets/[^/]+\.xml$#', $name)) {
+                        $sheetName = $name;
+                        break;
+                    }
+                }
+            }
+            if ($sheetName === null) {
+                throw new RuntimeException('No sheet found in this Excel file.');
+            }
+            $sheet = self::entry($zip, $sheetName, $budget);
+        } finally {
+            $zip->close();
         }
 
         $shared = [];
-        $xml = $zip->getFromName('xl/sharedStrings.xml');
-        if ($xml !== false) {
-            $r = self::reader($xml);
+        if ($sharedXml !== null) {
+            $r = self::reader($sharedXml);
             $cur = null;
-            while ($r->read()) {
+            while (self::next($r)) {
                 if ($r->nodeType === XMLReader::ELEMENT && $r->localName === 'si') {
                     $cur = '';
                 } elseif ($r->nodeType === XMLReader::ELEMENT && $r->localName === 't' && $cur !== null) {
@@ -95,27 +110,12 @@ class SheetReader
             }
         }
 
-        $sheet = $zip->getFromName('xl/worksheets/sheet1.xml');
-        if ($sheet === false) {
-            for ($i = 0; $i < $zip->numFiles; $i++) {
-                $name = $zip->getNameIndex($i);
-                if (preg_match('#^xl/worksheets/[^/]+\.xml$#', $name)) {
-                    $sheet = $zip->getFromIndex($i);
-                    break;
-                }
-            }
-        }
-        $zip->close();
-        if ($sheet === false) {
-            throw new RuntimeException('No sheet found in this Excel file.');
-        }
-
         $rows = [];
         $r = self::reader($sheet);
         $rowNum = 0;
         $col = 0;
         $type = '';
-        while ($r->read()) {
+        while (self::next($r)) {
             if ($r->nodeType !== XMLReader::ELEMENT) {
                 continue;
             }
@@ -149,6 +149,44 @@ class SheetReader
         }, $rows);
     }
 
+    /** Reads one zip entry, stopping once the shared decompressed-size budget runs out (zip bombs). */
+    private static function entry(ZipArchive $zip, string $name, int &$budget): string
+    {
+        $fh = $zip->getStream($name);
+        if ($fh === false) {
+            throw new RuntimeException('This Excel file could not be read.');
+        }
+        $out = '';
+        try {
+            while (! feof($fh)) {
+                $chunk = fread($fh, 65536);
+                if ($chunk === false) {
+                    break;
+                }
+                $budget -= strlen($chunk);
+                if ($budget < 0) {
+                    throw new RuntimeException('This Excel file is too large once opened. Remove other sheets or images.');
+                }
+                $out .= $chunk;
+            }
+        } finally {
+            fclose($fh);
+        }
+
+        return $out;
+    }
+
+    /** XMLReader::read() that refuses DOCTYPE declarations (no entities in spreadsheet XML). */
+    private static function next(XMLReader $r): bool
+    {
+        $ok = @$r->read();
+        if ($ok && $r->nodeType === XMLReader::DOC_TYPE) {
+            throw new RuntimeException('This Excel file contains content that is not allowed.');
+        }
+
+        return $ok;
+    }
+
     private static function reader(string $xml): XMLReader
     {
         $r = new XMLReader;
@@ -165,6 +203,10 @@ class SheetReader
         $n = 0;
         foreach (str_split($letters) as $ch) {
             $n = $n * 26 + (ord($ch) - 64);
+        }
+
+        if ($n > self::MAX_COLUMNS) {
+            throw new RuntimeException('The sheet has data beyond column '.self::MAX_COLUMNS.'. Keep only the template columns.');
         }
 
         return max(0, $n - 1);

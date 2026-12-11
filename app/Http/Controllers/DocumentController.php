@@ -15,7 +15,7 @@ class DocumentController extends Controller
 {
     public function store(Request $request, Project $project)
     {
-        $this->authorize('update', $project);
+        $this->authorize('create', [Document::class, $project]);
         $cfg = config('crm.documents');
         $data = $request->validate([
             'category' => ['required', Rule::in(array_keys($cfg['categories']))],
@@ -34,12 +34,13 @@ class DocumentController extends Controller
 
     public function download(Request $request, Document $document)
     {
-        $this->authorize('view', $document->project);
-        abort_unless(Storage::disk('local')->exists($document->path), 404);
+        $this->authorize('view', $document);
+        $disk = Storage::disk(config('crm.documents.disk'));
+        abort_unless($disk->exists($document->path), 404);
         Audit::log('document.downloaded', $document, ['project_id' => $document->project_id]);
 
         // Always a download (never rendered inline), so an uploaded file can't run as a page.
-        return Storage::disk('local')->download($document->path, $document->original_name, [
+        return $disk->download($document->path, $document->original_name, [
             'Content-Type' => 'application/octet-stream',
             'X-Content-Type-Options' => 'nosniff',
         ]);
@@ -48,25 +49,29 @@ class DocumentController extends Controller
     /** Site photos shown inline as thumbnails. Only real JPEG/PNG/WEBP, checked from the stored bytes. */
     public function photo(Request $request, Document $document)
     {
-        $this->authorize('view', $document->project);
-        abort_unless($document->category === 'photo' && Storage::disk('local')->exists($document->path), 404);
-        $mime = (new \finfo(FILEINFO_MIME_TYPE))->file(Storage::disk('local')->path($document->path));
+        $this->authorize('view', $document);
+        $disk = Storage::disk(config('crm.documents.disk'));
+        abort_unless($document->category === 'photo' && $disk->exists($document->path), 404);
+        $fh = $disk->readStream($document->path);
+        $head = $fh ? (string) fread($fh, 4096) : '';
+        if ($fh) {
+            fclose($fh);
+        }
+        $mime = (new \finfo(FILEINFO_MIME_TYPE))->buffer($head);
         abort_unless(in_array($mime, ['image/jpeg', 'image/png', 'image/webp'], true), 404);
 
-        return Storage::disk('local')->response($document->path, null, [
+        return $disk->response($document->path, null, [
             'Content-Type' => $mime,
             'Content-Disposition' => 'inline',
             'X-Content-Type-Options' => 'nosniff',
             'Content-Security-Policy' => "default-src 'none'",
-            'Cache-Control' => 'private, max-age=3600',
         ]);
     }
 
     /** Admin/director only. Soft delete keeps the file and the record for the audit trail. */
     public function destroy(Request $request, Document $document)
     {
-        abort_unless($request->user()->isSuper(), 403);
-        $this->authorize('view', $document->project);
+        $this->authorize('delete', $document);
         $document->deleted_by = $request->user()->id;
         $document->save();
         $document->delete();

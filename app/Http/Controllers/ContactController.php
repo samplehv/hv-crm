@@ -118,7 +118,7 @@ class ContactController extends Controller
         DB::transaction(function () use ($contact, $request) {
             $contact->forceFill([
                 'name' => 'Erased contact #'.$contact->id, 'designation' => null, 'phone' => null, 'email' => null,
-                'erased_at' => now(), 'consent_withdrawn_at' => $contact->consent_withdrawn_at ?? now(), 'whatsapp_consent_at' => null,
+                'erased_at' => now(), 'consent_withdrawn_at' => $contact->consent_withdrawn_at ?? now(), 'whatsapp_consent_at' => null, 'whatsapp_consent_by' => null,
             ])->save();
             $contact->activities()->update(['body' => null]);
             $dr = new DataRequest(['kind' => 'erasure', 'due_on' => today(), 'note' => 'Erased from contact page']);
@@ -146,7 +146,7 @@ class ContactController extends Controller
             'designation' => ['nullable', 'string', 'max:120'],
             'phone' => ['nullable', 'string', 'max:20', 'regex:/^\+?[\d\s-]{10,16}$/'],
             'email' => ['nullable', 'email:rfc', 'max:190'],
-            'source' => ['required', Rule::in(['Visiting card', 'Tender document', 'Phone call', 'Website', 'Referral', 'Site visit', 'Email', 'Other'])],
+            'source' => ['required', Rule::in(config('crm.contact_sources'))],
             'purpose' => ['nullable', 'string', 'max:160'],
             'collected_on' => ['nullable', 'date', 'before_or_equal:today'],
         ], ['phone.regex' => 'Enter a 10-digit mobile number, with +91 if you like.']);

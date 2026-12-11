@@ -26,7 +26,10 @@ class Importer
     public static function run(array $rows, User $user, bool $commit): array
     {
         $result = ['rows' => [], 'counts' => ['clients_new' => 0, 'clients_merged' => 0, 'contacts_new' => 0, 'contacts_merged' => 0, 'projects_new' => 0, 'projects_skipped' => 0, 'errors' => 0]];
-        $assignable = People::assignable($user)->keyBy(fn ($u) => mb_strtolower($u->email));
+        // Owner email is honoured only for people allowed to reassign (same rule as ProjectController::assignOwner).
+        $assignable = $user->hasPerm('projects.reassign')
+            ? People::assignable($user)->keyBy(fn ($u) => mb_strtolower($u->email))
+            : collect();
 
         DB::beginTransaction();
         try {
@@ -79,7 +82,7 @@ class Importer
 
                 // Project
                 if (filled($r['project'] ?? null)) {
-                    $exists = Project::where('client_id', $client->id)->whereRaw('lower(name) = ?', [mb_strtolower($r['project'])])->exists();
+                    $exists = Project::visibleTo($user)->where('client_id', $client->id)->whereRaw('lower(name) = ?', [mb_strtolower($r['project'])])->exists();
                     if ($exists) {
                         $result['counts']['projects_skipped']++;
                         $notes[] = 'project already exists, skipped';
