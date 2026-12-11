@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Project;
 use App\Models\ProjectChange;
 use App\Support\Audit;
+use App\Support\Performance;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -35,6 +36,43 @@ class ReportController extends Controller
             ->select('owner_id', DB::raw('count(*) as n'), DB::raw('sum(coalesce(final_value, value)) as v'))->with('owner:id,name')->orderByDesc('v')->get();
 
         return view('reports.index', compact('byStage', 'lost', 'competitors', 'closed', 'consultants', 'owners', 'pipeline'));
+    }
+
+    /** Win/loss analysis (J17), grouped by reason, competitor, sector, product, branch, owner or source. */
+    public function winloss(Request $request)
+    {
+        $f = $request->validate(['group' => ['nullable', Rule::in(array_keys(Performance::GROUPS))], 'period' => ['nullable', 'in:month,last_month,quarter,fy']]);
+        $group = $f['group'] ?? 'reason';
+        $period = $f['period'] ?? 'fy';
+        [$from, $to, $label] = Performance::range($period);
+
+        return view('reports.winloss', [
+            'rows' => Performance::winLoss($request->user(), $group, $from, $to),
+            'summary' => Performance::summary($request->user(), $from, $to),
+            'group' => $group, 'period' => $period, 'label' => $label,
+        ]);
+    }
+
+    /** Printable monthly report (browser: Print > Save as PDF). Defaults to last month. */
+    public function monthly(Request $request)
+    {
+        $f = $request->validate(['month' => ['nullable', 'date_format:Y-m']]);
+        $m = isset($f['month']) ? \Illuminate\Support\Carbon::createFromFormat('!Y-m', $f['month']) : today()->subMonthNoOverflow()->startOfMonth();
+        $from = $m->copy()->startOfMonth();
+        $to = $m->copy()->endOfMonth();
+        $user = $request->user();
+        Audit::log('report.monthly_viewed', null, ['month' => $from->format('Y-m')]);
+
+        return view('reports.monthly', [
+            'from' => $from, 'to' => $to,
+            'summary' => Performance::summary($user, $from, $to),
+            'targets' => Performance::targetsVsAchieved($user, $from, $to),
+            'reasons' => Performance::winLoss($user, 'reason', $from, $to),
+            'won' => Project::visibleTo($user)->with('client:id,name', 'owner:id,name')->where('stage', 'won')->whereBetween('closed_at', [$from, $to])->orderByDesc(DB::raw('coalesce(final_value, value)'))->limit(15)->get(),
+            'lost' => Project::visibleTo($user)->with('client:id,name', 'winningCompetitor:id,name')->where('stage', 'lost')->whereBetween('closed_at', [$from, $to])->orderByDesc('value')->limit(15)->get(),
+            'guarantees' => \App\Models\Guarantee::with('project:id,name')->where('status', 'active')->whereIn('project_id', Project::visibleTo($user)->select('id'))
+                ->whereBetween('due_on', [$to->copy()->addDay()->toDateString(), $to->copy()->addMonthNoOverflow()->endOfMonth()->toDateString()])->orderBy('due_on')->get(),
+        ]);
     }
 
     /** "What changed this week" for the Monday sales review. */

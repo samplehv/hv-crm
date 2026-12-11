@@ -55,6 +55,7 @@
                         <a href="{{ route('admin.data.index') }}">Data requests (DPDP)</a>
                         <hr>
                     @endif
+                    <a href="{{ route('targets.index') }}">{{ $u->isSuper() || $u->hasPerm('targets.set') ? 'Targets' : 'My target' }}</a>
                     @if ($u->hasPerm('import.data'))<a href="{{ route('import.index') }}">Import from Excel</a>@endif
                     <a href="{{ route('privacy') }}">Privacy notice</a>
                     <form method="post" action="{{ route('logout') }}">@csrf<button type="submit">Sign out</button></form>

@@ -355,3 +355,9 @@ input[type=file]::file-selector-button{font:inherit;font-size:13px;font-weight:5
 .thumbs img{width:88px;height:88px;object-fit:cover;border-radius:var(--r-inner);border:1px solid var(--hair);display:block}
 details.plain>summary{list-style:none}
 [hidden]{display:none!important}
+.report h2{font:600 16px/22px Poppins,Roboto,sans-serif;margin:22px 0 8px}
+.report .kvt th{font-weight:500;color:var(--muted);text-align:left;width:22%}
+table.targets input{width:72px;text-align:right;height:34px;padding:0 8px}
+table.targets th[scope=row]{white-space:nowrap;font-weight:500}
+.hscroll{overflow-x:auto;max-width:100%}
+.card{min-width:0}

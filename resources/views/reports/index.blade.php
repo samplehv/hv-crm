@@ -5,6 +5,9 @@
 <div class="page-head"><div><h1>Reports</h1><div class="muted">Only projects you can see are counted.</div></div>
     <div class="actions">
         <a class="btn sm" href="{{ route('reports.week') }}">This week (Monday review)</a>
+        <a class="btn sm" href="{{ route('reports.winloss') }}">Win / loss</a>
+        <a class="btn sm" href="{{ route('targets.index') }}">Targets</a>
+        <a class="btn sm" href="{{ route('reports.monthly') }}">Monthly report</a>
         @if (auth()->user()->hasPerm('export.data'))
         <form method="post" action="{{ route('reports.export') }}" data-confirm="This export will be logged with your name and time. Continue?">@csrf<button class="btn sm" type="submit" data-keep>Export to Excel</button></form>
         @endif

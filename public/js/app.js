@@ -29,6 +29,9 @@
     if (btn && !btn.hasAttribute('data-keep')) { setTimeout(function () { btn.disabled = true; }, 0); }
   });
 
+  // <button data-print> opens the print dialog (Save as PDF).
+  $all('[data-print]').forEach(function (b) { b.addEventListener('click', function () { window.print(); }); });
+
   // Auto-submit filters: <select data-autosubmit>
   $all('[data-autosubmit]').forEach(function (el) {
     el.addEventListener('change', function () { el.form && el.form.submit(); });

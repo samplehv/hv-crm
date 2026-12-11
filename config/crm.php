@@ -32,6 +32,7 @@ return [
         'quotes.approve' => ['label' => 'Approve quotes', 'defaults' => ['sales_manager' => false, 'sales_engineer' => false]],
         'reports.view' => ['label' => 'See reports', 'defaults' => ['sales_manager' => true, 'sales_engineer' => false]],
         'export.data' => ['label' => 'Export to Excel (logged)', 'defaults' => ['sales_manager' => false, 'sales_engineer' => false]],
+        'targets.set' => ['label' => 'Set monthly targets (own branch engineers)', 'defaults' => ['sales_manager' => true, 'sales_engineer' => false]],
         'import.data' => ['label' => 'Import clients, contacts and projects from Excel', 'defaults' => ['sales_manager' => false, 'sales_engineer' => false]],
     ],
 
@@ -146,6 +147,11 @@ return [
         'thanks' => ['label' => 'Thank you after meeting', 'text' => "Thank you for your time today, {name} ji. As discussed, we will share the details for {project} shortly. Regards, {me}, {company}."],
     ],
     'company_name' => env('CRM_COMPANY_NAME', 'HV Airconditioning'),
+
+    // ASSUMPTION (J13-J17): monthly targets by order value (and optional order count) per
+    // person, on the April-March year; managers see their own branch; monthly report to
+    // director and admin on the 1st.
+    'monthly_report' => ['day' => 1, 'time' => '09:00'],
 
     // ASSUMPTION (J7-J8): import merges by client name / contact phone or email, skips
     // a project that already exists for that client, owner = "Owner email" column or the importer.

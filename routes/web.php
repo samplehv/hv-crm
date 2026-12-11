@@ -14,6 +14,7 @@ use App\Http\Controllers\ImportController;
 use App\Http\Controllers\QuickLogController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SearchController;
+use App\Http\Controllers\TargetController;
 use App\Http\Controllers\TaskController;
 use Illuminate\Support\Facades\Route;
 
@@ -56,6 +57,8 @@ Route::middleware(['auth', 'crm', 'throttle:app'])->group(function () {
     Route::get('/documents/{document}', [DocumentController::class, 'download'])->name('documents.download');
     Route::delete('/documents/{document}', [DocumentController::class, 'destroy'])->middleware('perm:super')->name('documents.destroy');
     Route::get('/documents/{document}/photo', [DocumentController::class, 'photo'])->name('documents.photo');
+    Route::get('/targets', [TargetController::class, 'index'])->name('targets.index');
+    Route::post('/targets', [TargetController::class, 'update'])->name('targets.update');
     Route::get('/log', [QuickLogController::class, 'create'])->name('log.create');
     Route::post('/log', [QuickLogController::class, 'store'])->middleware('throttle:uploads')->name('log.store');
     Route::get('/alerts', [AlertController::class, 'index'])->name('alerts.index');
@@ -107,6 +110,8 @@ Route::middleware(['auth', 'crm', 'throttle:app'])->group(function () {
     Route::middleware('perm:reports.view')->group(function () {
         Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
         Route::get('/reports/week', [ReportController::class, 'week'])->name('reports.week');
+        Route::get('/reports/win-loss', [ReportController::class, 'winloss'])->name('reports.winloss');
+        Route::get('/reports/monthly', [ReportController::class, 'monthly'])->name('reports.monthly');
     });
     Route::post('/reports/export', [ReportController::class, 'export'])->middleware(['perm:export.data', 'throttle:export'])->name('reports.export');
 

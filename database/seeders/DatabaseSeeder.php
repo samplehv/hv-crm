@@ -203,6 +203,18 @@ class DatabaseSeeder extends Seeder
         // Demo: a few contacts have agreed to WhatsApp messages, so templates show.
         \App\Models\Contact::query()->orderBy('id')->limit(4)->update(['whatsapp_consent_at' => now()]);
 
+        // Demo monthly targets for this financial year: engineers ₹50 L, managers ₹1 Cr.
+        [$fy] = \App\Support\Performance::fy();
+        foreach (User::whereIn('role', ['sales_engineer', 'sales_manager'])->get() as $u) {
+            for ($i = 0; $i < 12; $i++) {
+                $t = new \App\Models\Target(['value' => $u->role === 'sales_manager' ? 1_00_00_000 : 50_00_000]);
+                $t->user_id = $u->id;
+                $t->period = $fy->copy()->addMonths($i)->format('Y-m');
+                $t->set_by = $admin->id;
+                $t->save();
+            }
+        }
+
         // Demo alerts for the bell icon (emails go to the log locally).
         \App\Support\Alerts::generate();
     }

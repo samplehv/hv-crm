@@ -61,6 +61,7 @@ composer audit
 - **Alerts (bell icon):** bid due in 3 days, EMD/PBG at 30/15/7/1 days and on the day, no activity for 14 days (escalated to the branch manager after 21), overdue tasks. Urgent ones (bid due within a day, EMD/PBG tomorrow) are emailed at once; the rest arrive in one 9 AM summary email.
 - **Documents:** per-project files (tender, BOQ, drawings, quotation, PO/LOA, EMD/PBG, photos; PDF, Excel, Word, images, DWG up to 25 MB). Stored privately, downloaded only by people who can see the project, every download logged. Only admin/director can remove a file (soft delete, logged). "Won" needs a PO / LOA document.
 - **Field team:** "Site check-in" on a project (or + > Site check-in on a phone) records GPS and up to 6 site photos, shown as thumbnails in the activity log. One-screen "Log a call or visit" page. WhatsApp message templates (site visit, quote follow-up, pre-bid queries, thank you) open WhatsApp on the engineer's phone with the text filled in; they appear only after the contact's WhatsApp consent is recorded (DPDP), and switch off if consent is withdrawn. Template texts are in `config/crm.php`.
+- **Management:** Targets page (avatar menu or Reports): monthly order-value targets per person for the April-March year, set by admin/director, and by managers for their own engineers; progress for this month, last month, quarter or year (everyone sees only their scope; engineers see their own). Win/loss analysis by lost reason, competitor, client sector, requirement type, branch, owner or lead source. Monthly report page (print or save as PDF) and an email to director and admin on the 1st with the headline numbers and the link (`php artisan crm:monthly-report` to send it now).
 - **Excel import:** clients, contacts and projects from .xlsx or .csv (template provided). Preview first, nothing saved until confirmed; merges existing clients/contacts, skips existing projects. Permission "Import from Excel" (admin/director by default).
 - **Admin:** users (activate, role, branch, password reset, forget devices), roles and permissions matrix, branches, audit log with tamper check, DPDP data requests.
 
@@ -83,7 +84,7 @@ with their branch engineers (view only or edit).
 ## Not in the prototype yet
 Passkeys for the admin, rate library, Hindi UI, WhatsApp Business API, virus
 scanning of uploads (add ClamAV or an AWS scanner in production).
-Coming next: management pack (targets, win/loss, monthly PDF).
+The monthly report is a print-friendly page (Save as PDF) rather than an emailed PDF attachment, to avoid adding a PDF library.
 
 ## Production checklist (AWS Mumbai)
 `APP_ENV=production`, `APP_DEBUG=false`, `LOG_LEVEL=info`,
