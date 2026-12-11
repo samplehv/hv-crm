@@ -16,7 +16,7 @@ class Project extends Model
         'name', 'pipeline', 'client_id', 'contact_id', 'consultant_id', 'source', 'requirement_type', 'value',
         'expected_close', 'tender_portal', 'tender_ref', 'go_decision', 'prebid_date', 'bid_due', 'survey_date',
         'survey_engineer_id', 'bid_submitted_on', 'technical_result', 'clarifications', 'l1_position', 'final_value',
-        'loa_number', 'loa_date', 'po_number', 'handover_done', 'lost_reason', 'winning_competitor_id', 'l1_rate',
+        'loa_number', 'loa_date', 'po_number', 'handover_done', 'lost_reason', 'winning_competitor_id', 'l1_rate', 'forecast_override',
     ];
 
     protected function casts(): array

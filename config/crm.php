@@ -118,6 +118,9 @@ return [
         'min_margin_pct' => 12, // warn below this (ASSUMPTION, C6)
     ],
 
+    // Forecast categories (as in Salesforce/Zoho). Blank = from the stage: 80%+ Commit, 50%+ Best Case, else Pipeline.
+    'forecast_categories' => ['Commit', 'Best Case', 'Pipeline', 'Omitted'],
+
     'stale_days' => 14,
 
     // ASSUMPTION (J1-J3): alerts in the CRM (bell) and one morning summary email;

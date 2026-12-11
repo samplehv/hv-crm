@@ -6,6 +6,7 @@ use App\Models\Client;
 use App\Models\Contact;
 use App\Models\DataRequest;
 use App\Support\Audit;
+use App\Support\Duplicates;
 use App\Support\People;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -39,7 +40,9 @@ class ContactController extends Controller
     public function store(Request $request)
     {
         $this->authorize('create', Contact::class);
-        $c = new Contact($this->validated($request));
+        $data = $this->validated($request);
+        Duplicates::guardContact($request->user(), $data, $request->boolean('confirm_duplicate'));
+        $c = new Contact($data);
         $c->owner_id = $request->user()->id;
         $c->branch_id = $request->user()->branch_id;
         $c->save();
@@ -79,7 +82,9 @@ class ContactController extends Controller
     public function update(Request $request, Contact $contact)
     {
         $this->authorize('update', $contact);
-        $contact->update($this->validated($request));
+        $data = $this->validated($request);
+        Duplicates::guardContact($request->user(), $data, $request->boolean('confirm_duplicate'), $contact->id);
+        $contact->update($data);
         Audit::log('contact.updated', $contact, ['fields' => array_keys($contact->getChanges())]);
 
         return redirect()->route('contacts.show', $contact)->with('status', 'Saved.');
@@ -155,7 +160,7 @@ class ContactController extends Controller
             $d = preg_replace('/\D/', '', $data['phone']);
             $data['phone'] = '+'.(strlen($d) === 10 ? '91'.$d : $d);
         }
-        $data['purpose'] = $data['purpose'] ?: 'Sales follow-up for HVAC projects';
+        $data['purpose'] = ($data['purpose'] ?? null) ?: 'Sales follow-up for HVAC projects';
 
         return $data;
     }

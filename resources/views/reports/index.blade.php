@@ -5,6 +5,7 @@
 <div class="page-head"><div><h1>Reports</h1><div class="muted">Only projects you can see are counted.</div></div>
     <div class="actions">
         <a class="btn sm" href="{{ route('reports.week') }}">This week (Monday review)</a>
+        <a class="btn sm" href="{{ route('reports.forecast') }}">Forecast</a>
         <a class="btn sm" href="{{ route('reports.winloss') }}">Win / loss</a>
         <a class="btn sm" href="{{ route('targets.index') }}">Targets</a>
         <a class="btn sm" href="{{ route('reports.monthly') }}">Monthly report</a>

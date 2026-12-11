@@ -16,6 +16,7 @@
         <div class="field"><label for="collected_on">Collected on</label><input id="collected_on" type="date" name="collected_on" value="{{ old('collected_on', optional($c->collected_on)->format('Y-m-d')) }}"></div>
         <div class="field wide"><label for="purpose">Purpose</label><input id="purpose" name="purpose" value="{{ old('purpose', $c->purpose ?? 'Sales follow-up for HVAC projects') }}" maxlength="160"><div class="help">Only collect work details. Don't store Aadhaar, PAN or bank details here.</div></div>
     </div></fieldset>
+    @include('partials.duplicates', ['what' => 'This is a different person, save anyway'])
     <div class="formbar"><a class="btn" href="{{ $c->exists ? route('contacts.show', $c) : route('contacts.index') }}">Cancel</a><button class="btn primary" type="submit">Save</button></div>
 </form>
 @endsection

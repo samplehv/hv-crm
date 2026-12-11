@@ -38,6 +38,12 @@ class ReportController extends Controller
         return view('reports.index', compact('byStage', 'lost', 'competitors', 'closed', 'consultants', 'owners', 'pipeline'));
     }
 
+    /** Forecast by close month and category (Commit / Best Case / Pipeline). */
+    public function forecast(Request $request)
+    {
+        return view('reports.forecast', Performance::forecast($request->user()));
+    }
+
     /** Win/loss analysis (J17), grouped by reason, competitor, sector, product, branch, owner or source. */
     public function winloss(Request $request)
     {

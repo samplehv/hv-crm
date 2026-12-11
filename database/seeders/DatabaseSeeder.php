@@ -203,6 +203,10 @@ class DatabaseSeeder extends Seeder
         // Demo: a few contacts have agreed to WhatsApp messages, so templates show.
         \App\Models\Contact::query()->orderBy('id')->limit(4)->update(['whatsapp_consent_at' => now()]);
 
+        // Forecast demo: the owners are confident of two near-term projects.
+        Project::whereNotIn('stage', ['won', 'lost'])->whereNotNull('expected_close')->orderBy('expected_close')->limit(2)->get()
+            ->each(fn ($p) => $p->forceFill(['forecast_override' => 'Commit'])->save());
+
         // Demo monthly targets for this financial year: engineers ₹50 L, managers ₹1 Cr.
         [$fy] = \App\Support\Performance::fy();
         foreach (User::whereIn('role', ['sales_engineer', 'sales_manager'])->get() as $u) {

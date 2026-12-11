@@ -37,11 +37,19 @@
         <div class="field"><label for="value">Estimated value (₹)</label>
             <input id="value" name="value" inputmode="numeric" data-money value="{{ old('value', $p->value) }}" placeholder="e.g. 1,25,00,000"></div>
         <div class="field"><label for="expected_close">Expected close</label><input id="expected_close" type="date" name="expected_close" value="{{ $d('expected_close') }}"></div>
+        <div class="field"><label for="forecast_override">Forecast</label><select id="forecast_override" name="forecast_override"><option value="">Auto, from the stage</option>@foreach (config('crm.forecast_categories') as $fc)<option @selected(old('forecast_override', $p->forecast_override) === $fc)>{{ $fc }}</option>@endforeach</select>
+            <div class="help">Commit = you're confident it closes by the date. Best case = it could.</div></div>
         @if ($canReassign)
         <div class="field"><label for="owner_id">Owner</label>
             <select id="owner_id" name="owner_id">
                 @foreach ($assignable as $a)<option value="{{ $a->id }}" @selected((int) old('owner_id', $p->owner_id ?? auth()->id()) === $a->id)>{{ $a->name }} · {{ $a->roleLabel() }}</option>@endforeach
             </select></div>
+        @if ($autoBranches->isNotEmpty())
+        <div class="field"><label for="auto_branch">Or auto-assign</label>
+            <select id="auto_branch" name="auto_branch"><option value="">No, use the owner above</option>
+                @foreach ($autoBranches as $b)<option value="{{ $b->id }}" @selected((int) old('auto_branch') === $b->id)>Next in turn at {{ $b->name }}</option>@endforeach
+            </select><div class="help">Round-robin among the branch's sales engineers.</div></div>
+        @endif
         @endif
     </div></fieldset>
 

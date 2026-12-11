@@ -125,6 +125,12 @@ class Alerts
         return $sent;
     }
 
+    /** Tell the owner a new project was given to them. */
+    public static function assigned(Project $p): int
+    {
+        return self::add($p->owner, 'assigned', "assigned:{$p->id}:{$p->owner_id}", $p, "New project assigned to you: {$p->name}");
+    }
+
     private static function add(?User $user, string $kind, string $key, ?Project $project, string $title, ?string $detail = null, bool $urgent = false, ?string $link = null): int
     {
         if (! $user || ! $user->is_active) {

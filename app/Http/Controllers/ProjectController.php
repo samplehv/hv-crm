@@ -8,7 +8,9 @@ use App\Models\Project;
 use App\Models\ProjectShare;
 use App\Models\User;
 use App\Support\ActivityLogger;
+use App\Support\Alerts;
 use App\Support\Audit;
+use App\Support\AutoAssign;
 use App\Support\History;
 use App\Support\People;
 use Illuminate\Http\Request;
@@ -89,11 +91,27 @@ class ProjectController extends Controller
         $project = DB::transaction(function () use ($data, $user, $request) {
             $p = new Project($data);
             $p->stage = 'enquiry';
-            $this->assignOwner($p, $user, $request->integer('owner_id') ?: $user->id);
+            $auto = $request->integer('auto_branch');
+            if ($auto) {
+                if (! AutoAssign::branches($user)->contains('id', $auto)) {
+                    throw ValidationException::withMessages(['owner_id' => 'Pick a branch from the list.']);
+                }
+                $owner = AutoAssign::pick($auto);
+                if (! $owner) {
+                    throw ValidationException::withMessages(['owner_id' => 'No active sales person in that branch.']);
+                }
+                $p->owner_id = $owner->id;
+                $p->branch_id = $owner->branch_id;
+            } else {
+                $this->assignOwner($p, $user, $request->integer('owner_id') ?: $user->id);
+            }
             $p->last_activity_at = now();
             $p->save();
             History::created($p);
-            Audit::log('project.created', $p);
+            Audit::log('project.created', $p, $auto ? ['auto_assigned' => $p->owner_id] : []);
+            if ($p->owner_id !== $user->id) {
+                Alerts::assigned($p);
+            }
 
             return $p;
         });
@@ -341,13 +359,14 @@ class ProjectController extends Controller
             'loa_date' => ['nullable', 'date'],
             'po_number' => ['nullable', 'string', 'max:80'],
             'handover_done' => ['nullable', 'boolean'],
+            'forecast_override' => ['nullable', Rule::in(config('crm.forecast_categories'))],
         ];
     }
 
     private function validated(Request $request, User $user, ?Project $project = null): array
     {
         $request->merge(['value' => $this->digits($request->input('value')), 'final_value' => $this->digits($request->input('final_value'))]);
-        $data = $request->validate($this->rules($user) + ['owner_id' => ['nullable', 'integer']]);
+        $data = $request->validate($this->rules($user) + ['owner_id' => ['nullable', 'integer'], 'auto_branch' => ['nullable', 'integer']]);
         People::ensureVisible($user, [
             'client_id' => [Client::class, $data['client_id'] ?? null],
             'consultant_id' => [Client::class, $data['consultant_id'] ?? null],
@@ -358,7 +377,7 @@ class ProjectController extends Controller
         }
         $data['go_decision'] = $request->has('go_decision') ? $request->boolean('go_decision') : null;
         $data['handover_done'] = $request->boolean('handover_done');
-        unset($data['owner_id']);
+        unset($data['owner_id'], $data['auto_branch']);
 
         return $data;
     }
@@ -384,6 +403,7 @@ class ProjectController extends Controller
             'contacts' => Contact::visibleTo($user)->whereNull('erased_at')->with('client:id,name')->orderBy('name')->get(['id', 'name', 'client_id']),
             'assignable' => People::assignable($user),
             'canReassign' => $user->hasPerm('projects.reassign'),
+            'autoBranches' => $project->exists ? collect() : AutoAssign::branches($user),
         ];
     }
 }

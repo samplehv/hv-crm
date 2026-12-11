@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Client;
 use App\Support\Audit;
+use App\Support\Duplicates;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -36,7 +37,9 @@ class ClientController extends Controller
     public function store(Request $request)
     {
         $this->authorize('create', Client::class);
-        $c = new Client($this->validated($request));
+        $data = $this->validated($request);
+        Duplicates::guardClient($request->user(), $data, $request->boolean('confirm_duplicate'));
+        $c = new Client($data);
         $c->owner_id = $request->user()->id;
         $c->branch_id = $request->user()->branch_id;
         $c->save();
@@ -72,7 +75,9 @@ class ClientController extends Controller
     public function update(Request $request, Client $client)
     {
         $this->authorize('update', $client);
-        $client->update($this->validated($request));
+        $data = $this->validated($request);
+        Duplicates::guardClient($request->user(), $data, $request->boolean('confirm_duplicate'), $client->id);
+        $client->update($data);
         Audit::log('client.updated', $client, ['fields' => array_keys($client->getChanges())]);
 
         return redirect()->route('clients.show', $client)->with('status', 'Saved.');

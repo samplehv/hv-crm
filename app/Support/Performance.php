@@ -133,4 +133,53 @@ class Performance
             'open_value' => (int) $vis()->whereNotIn('stage', ['won', 'lost'])->sum(DB::raw('coalesce(final_value, value)')),
         ];
     }
+
+    /**
+     * Forecast of open projects by expected close month and category (Commit / Best Case / Pipeline),
+     * with the probability-weighted value. Everything through Project::visibleTo.
+     *
+     * @return array{months: array, owners: Collection, totals: array, quarter: string}
+     */
+    public static function forecast(User $viewer, int $months = 6): array
+    {
+        $cats = ['Commit', 'Best Case', 'Pipeline'];
+        $empty = fn (string $label) => ['label' => $label, 'Commit' => 0, 'Best Case' => 0, 'Pipeline' => 0, 'weighted' => 0, 'n' => 0];
+        $start = today()->startOfMonth();
+        $rows = ['overdue' => $empty('Close date passed')];
+        for ($i = 0; $i < $months; $i++) {
+            $m = $start->copy()->addMonths($i);
+            $rows[$m->format('Y-m')] = $empty($m->format('F Y'));
+        }
+        $rows['later'] = $empty('Later');
+        $rows['none'] = $empty('No close date');
+        [$qFrom, $qTo, $qLabel] = self::range('quarter');
+        $owners = [];
+
+        $open = Project::visibleTo($viewer)->whereNotIn('stage', ['won', 'lost'])->with('owner:id,name')->get();
+        foreach ($open as $p) {
+            $cat = $p->forecast();
+            if (! in_array($cat, $cats, true)) {
+                continue; // Omitted
+            }
+            $v = (int) ($p->final_value ?? $p->value ?? 0);
+            $key = ! $p->expected_close ? 'none' : ($p->expected_close->lt($start) ? 'overdue' : ($rows[$p->expected_close->format('Y-m')] ?? null ? $p->expected_close->format('Y-m') : 'later'));
+            $rows[$key][$cat] += $v;
+            $rows[$key]['weighted'] += (int) round($v * $p->probability() / 100);
+            $rows[$key]['n']++;
+            if ($p->expected_close && $p->expected_close->between($qFrom, $qTo)) {
+                $o = $owners[$p->owner_id] ??= ['name' => $p->owner?->name ?? '—', 'Commit' => 0, 'Best Case' => 0, 'Pipeline' => 0, 'weighted' => 0];
+                $o[$cat] += $v;
+                $o['weighted'] += (int) round($v * $p->probability() / 100);
+                $owners[$p->owner_id] = $o;
+            }
+        }
+        $totals = $empty('Total');
+        foreach ($rows as $r) {
+            foreach ([...$cats, 'weighted', 'n'] as $k) {
+                $totals[$k] += $r[$k];
+            }
+        }
+
+        return ['months' => array_values($rows), 'owners' => collect($owners)->sortByDesc('Commit')->values(), 'totals' => $totals, 'quarter' => $qLabel];
+    }
 }

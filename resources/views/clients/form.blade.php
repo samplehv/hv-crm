@@ -11,6 +11,7 @@
         <div class="field"><label for="gstin">GSTIN</label><input id="gstin" name="gstin" value="{{ old('gstin', $c->gstin) }}" maxlength="15" autocapitalize="characters"></div>
         <div class="field wide"><label for="address">Address</label><input id="address" name="address" value="{{ old('address', $c->address) }}" maxlength="300"></div>
     </div>
+    @include('partials.duplicates', ['what' => 'This is a different client, save anyway'])
     <div class="formbar"><a class="btn" href="{{ $c->exists ? route('clients.show', $c) : route('clients.index') }}">Cancel</a><button class="btn primary" type="submit">Save</button></div>
 </form>
 @endsection

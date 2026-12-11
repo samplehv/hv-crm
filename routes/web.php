@@ -138,6 +138,7 @@ Route::middleware(['auth', 'crm', 'throttle:app'])->group(function () {
         Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
         Route::get('/reports/week', [ReportController::class, 'week'])->name('reports.week');
         Route::get('/reports/win-loss', [ReportController::class, 'winloss'])->name('reports.winloss');
+        Route::get('/reports/forecast', [ReportController::class, 'forecast'])->name('reports.forecast');
         Route::get('/reports/monthly', [ReportController::class, 'monthly'])->name('reports.monthly');
     });
     Route::post('/reports/export', [ReportController::class, 'export'])->middleware(['perm:export.data', 'throttle:export'])->name('reports.export');
@@ -155,6 +156,7 @@ Route::middleware(['auth', 'crm', 'throttle:app'])->group(function () {
         Route::get('/branches', [Admin\BranchController::class, 'index'])->name('branches.index');
         Route::post('/branches', [Admin\BranchController::class, 'store'])->name('branches.store');
         Route::get('/audit', [Admin\AuditController::class, 'index'])->name('audit.index');
+        Route::get('/duplicates', [Admin\DuplicateController::class, 'index'])->name('duplicates.index');
         Route::get('/data-requests', [Admin\DataRequestController::class, 'index'])->name('data.index');
         Route::post('/data-requests', [Admin\DataRequestController::class, 'store'])->name('data.store');
         Route::post('/data-requests/{dataRequest}/close', [Admin\DataRequestController::class, 'close'])->name('data.close');
