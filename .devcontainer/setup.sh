@@ -3,13 +3,17 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-# ZipArchive is needed for Excel import.
+# ZipArchive is needed for Excel (.xlsx) import. Best effort: the rest of the demo works without it.
 if ! php -m | grep -qi '^zip$'; then
-  sudo apt-get update -y && sudo apt-get install -y libzip-dev
-  sudo docker-php-ext-install zip
+  (sudo apt-get update -y && sudo apt-get install -y pkg-config libzip-dev && sudo docker-php-ext-install zip) \
+    || echo "PHP zip extension not installed: .xlsx import won't work, CSV import and everything else will."
 fi
 
-composer install --no-interaction --prefer-dist
+if php -m | grep -qi '^zip$'; then
+  composer install --no-interaction --prefer-dist
+else
+  composer install --no-interaction --prefer-dist --ignore-platform-req=ext-zip
+fi
 
 [ -f .env ] || cp .env.example .env
 url="http://localhost:8000"
