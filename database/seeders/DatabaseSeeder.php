@@ -219,10 +219,135 @@ class DatabaseSeeder extends Seeder
             }
         }
 
+        $this->history($clients, $consultants, $competitors, $contacts, $admin, $director, $mgrD, $mgrN, [$eng1, $eng2, $eng3, $mgrD, $mgrN]);
+
         $this->afterSales($clients, $admin, $mgrD, $eng1, $eng2, $eng3);
 
         // Demo alerts for the bell icon (emails go to the log locally).
         \App\Support\Alerts::generate();
+    }
+
+    /** Demo history: closed deals across this financial year, this week's movement, and follow-ups due. */
+    private function history(array $clients, array $consultants, array $competitors, array $contacts, User $admin, User $director, User $mgrD, User $mgrN, array $owners): void
+    {
+        [$fy] = \App\Support\Performance::fy();
+        $monthsSoFar = max(1, (int) $fy->diffInMonths(now()) + 1);
+        $names = ['Chiller overhaul', 'VRF for admin wing', 'Cold room refrigeration', 'Kitchen exhaust and fresh air', 'Server room precision AC', 'Cassette units for clinic',
+            'Hostel ventilation', 'AHU replacement – block C', 'Ductable units for showroom', 'Cooling tower retrofit', 'OT HVAC with HEPA', 'Split ACs for barracks',
+            'Auditorium package units', 'Lab fume hood exhaust', 'Mall food court VRF', 'Hospital AMC – annual', 'Air curtains for entrance', 'Pharma clean room',
+            'Staircase pressurisation', 'Heat pump for pool', 'Office fit-out VRF', 'Warehouse evaporative coolers', 'Control room AC with standby', 'Basement jet fans'];
+        $reasons = ['Price', 'Price', 'Technical', 'Tender cancelled', 'No bid', 'Price', 'Other'];
+        $sources = ['CPPP', 'GeM', 'Repeat client', 'Consultant', 'Referral', 'Website'];
+        $types = ['VRF / VRV', 'Chiller plant', 'Ducted split', 'AHU / FCU'];
+        $mix = [0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 1]; // 1 = lost, about 60% won
+
+        foreach ($names as $n => $name) {
+            $owner = $owners[$n % count($owners)];
+            $ci = $n % count($clients);
+            $won = $mix[$n] === 0;
+            $pipe = $n % 3 === 0 ? 'direct' : 'tender';
+            $value = [1850000, 4200000, 7600000, 2950000, 12800000, 980000, 5400000, 16500000][$n % 8] + $n * 115000;
+            $closed = $fy->copy()->addMonths($n % $monthsSoFar)->addDays(($n * 5) % 25)->setTime(15, 0);
+            if ($closed->isFuture()) { $closed = now()->subDays(1 + $n % 6); }
+
+            $p = new Project(['name' => $name, 'pipeline' => $pipe, 'client_id' => $clients[$ci]->id, 'contact_id' => $contacts[$ci % count($contacts)]->id,
+                'consultant_id' => $n % 2 ? $consultants[$n % count($consultants)]->id : null,
+                'source' => $sources[$n % count($sources)], 'requirement_type' => $types[$n % 4], 'value' => $value, 'expected_close' => $closed->toDateString()]);
+            $p->stage = $won ? 'won' : 'lost';
+            $p->owner_id = $owner->id;
+            $p->branch_id = $owner->branch_id;
+            $p->closed_at = $closed;
+            if ($pipe === 'tender') {
+                $p->tender_portal = ['CPPP', 'GeM', 'DefProc'][$n % 3];
+                $p->tender_ref = '2026_HIST_'.(21000 + $n * 41);
+                $p->go_decision = true;
+                $p->bid_submitted_on = $closed->copy()->subDays(30)->toDateString();
+            }
+            if ($won) {
+                $p->final_value = (int) round($value * (0.92 + ($n % 5) / 100));
+                if ($pipe === 'tender') { $p->technical_result = 'cleared'; $p->l1_position = 'L1'; $p->loa_number = 'LOA/HIST/'.$n; $p->loa_date = $closed->toDateString(); }
+                $p->po_number = 'PO-HIST-'.(300 + $n);
+            } else {
+                $p->lost_reason = $reasons[$n % count($reasons)];
+                if (in_array($p->lost_reason, ['Price', 'Technical'], true)) {
+                    $p->winning_competitor_id = $competitors[$n % count($competitors)]->id;
+                    $p->l1_rate = (int) round($value * 0.9);
+                    if ($pipe === 'tender') { $p->l1_position = 'L'.(2 + $n % 2); }
+                }
+            }
+            $p->last_activity_at = $closed;
+            $p->created_at = $closed->copy()->subDays(45 + $n % 20);
+            $p->save();
+
+            foreach ([['created', null, 'enquiry', $p->created_at], ['stage', 'negotiation', $p->stage, $closed]] as [$f, $old, $new, $at]) {
+                $p->changes()->create(['field' => $f, 'old_value' => $old, 'new_value' => $new, 'user_id' => $owner->id])->forceFill(['created_at' => $at])->save();
+            }
+            $a = new Activity(['type' => $won ? 'meeting' : 'call', 'outcome' => null, 'body' => $won ? 'Order confirmed. PO copy received from purchase.' : 'Client informed us the order went elsewhere.']);
+            $a->project_id = $p->id;
+            $a->user_id = $owner->id;
+            $a->created_at = $closed;
+            $a->save();
+        }
+
+        // More open work: tenders due this week, and quotes waiting for the director.
+        $openSpecs = [['Metro depot ventilation', 'technical', 2], ['District hospital VRF', 'bid_submitted', 4], ['Court complex chillers', 'survey_boq', 5],
+            ['IT park ducted units', 'qualified', 6], ['Army school classrooms AC', 'survey_boq', 1], ['Bank branch VRF rollout', 'enquiry', 12],
+            ['Airport lounge cooling', 'qualified', 18], ['Stadium dressing rooms AC', 'enquiry', 25]];
+        $template = Quote::with('items')->where('status', 'approved')->orderBy('id')->first();
+        foreach ($openSpecs as $k => [$name, $stage, $due]) {
+            $owner = $owners[$k % count($owners)];
+            $ci = ($k + 2) % count($clients);
+            $value = [8800000, 14200000, 26500000, 6300000, 3900000, 11800000, 9600000, 5200000][$k];
+            $p = new Project(['name' => $name, 'pipeline' => 'tender', 'client_id' => $clients[$ci]->id, 'contact_id' => $contacts[$ci % count($contacts)]->id,
+                'consultant_id' => $consultants[$k % count($consultants)]->id, 'source' => $sources[$k % 2], 'requirement_type' => $types[$k % 4],
+                'value' => $value, 'expected_close' => today()->addDays(30 + $k * 9)]);
+            $p->stage = $stage;
+            $p->owner_id = $owner->id;
+            $p->branch_id = $owner->branch_id;
+            $p->tender_portal = ['CPPP', 'GeM', 'DefProc'][$k % 3];
+            $p->tender_ref = '2026_OPEN_'.(30500 + $k * 23);
+            $p->bid_due = today()->addDays($due);
+            $p->prebid_date = today()->addDays($due - 8);
+            $p->go_decision = $stage !== 'enquiry';
+            if (in_array($stage, ['bid_submitted', 'technical'], true)) { $p->bid_submitted_on = today()->subDays(3); }
+            $p->last_activity_at = now()->subDays($k % 4);
+            $p->created_at = now()->subDays(10 + $k * 3);
+            $p->save();
+            $p->changes()->create(['field' => 'created', 'new_value' => 'enquiry', 'user_id' => $owner->id])->forceFill(['created_at' => now()->startOfWeek()->addHours(10 + $k)])->save();
+            if ($template && $k < 3) {
+                $q = $template->replicate(['status']);
+                $q->project_id = $p->id;
+                $q->revision = 0;
+                $q->created_by = $owner->id;
+                $q->discount_pct = 11 + $k;
+                $q->status = 'pending';
+                $q->submitted_at = now()->subHours(2 + $k * 6);
+                $q->save();
+                foreach ($template->items as $it) { $q->items()->create($it->only(['section', 'description', 'make', 'hsn', 'unit', 'qty', 'rate', 'cost', 'gst_pct', 'position'])); }
+            }
+        }
+
+        // This week: new enquiries and stage moves, so the weekly report has rows.
+        foreach (Project::whereNotIn('stage', ['won', 'lost'])->orderBy('id')->limit(6)->get() as $k => $p) {
+            $at = now()->startOfWeek()->addDays(min($k, max(0, (int) now()->startOfWeek()->diffInDays(now()))))->setTime(11, 0);
+            if ($at->isFuture()) { $at = now()->subHour(); }
+            $p->changes()->create(['field' => 'stage', 'old_value' => 'enquiry', 'new_value' => $p->stage, 'user_id' => $p->owner_id])->forceFill(['created_at' => $at])->save();
+        }
+
+        // Follow-ups for the managers, director and admin, some due today and some overdue.
+        $open = Project::whereNotIn('stage', ['won', 'lost'])->orderBy('id')->get();
+        $todo = [[$mgrD, 'Review BOQ before bid submission', 0], [$mgrD, 'Call consultant on pending approvals', -2], [$mgrN, 'Visit Greenfield site with Imran', 1],
+            [$mgrN, 'Chase EMD refund from last tender', -4], [$director, 'Approve discount on OPD quote', 0], [$director, 'Meet MD of Skyline Business Park', 3],
+            [$admin, 'Check tender portal registrations are renewed', -1], [$admin, 'Send monthly pipeline to director', 0], [$admin, 'Add new engineer to Noida branch', 0], [$director, 'Sign PBG letter for data centre job', -1]];
+        foreach ($todo as $k => [$u, $title, $due]) {
+            $p = $open[$k % $open->count()];
+            $t = new Task(['title' => $title, 'due_on' => today()->addDays($due)]);
+            $t->project_id = $p->id;
+            $t->assignee_id = $u->id;
+            $t->created_by = $u->id;
+            $t->branch_id = $p->branch_id;
+            $t->save();
+        }
     }
 
     /** B8 demo: price list, AMC contracts and service tickets. */
