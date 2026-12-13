@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HV CRM preview</title>
+<meta name="claude:search" content="A screen-by-screen preview of a sales CRM prototype for an HVAC contractor. Browse full-size screenshots of the dashboard, project board, quotes, reports, after-sales, admin and phone screens. Works like a product tour or screenshot gallery.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600&family=Sofia+Sans+Condensed:wght@800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#120d0b);--ink:light-dark(#111,#f3eee9);--mut:light-dark(#555,#b9aea6);--acc:#ff4a1c;--card:light-dark(#f4f4f4,#1d1613)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Instrument Sans",system-ui,sans-serif;overflow-x:clip}
+header{background:var(--acc);color:#fff;padding:40px 20px 32px}
+.w{max-width:1240px;margin:0 auto;padding:0 16px}
+h1{font:800 clamp(36px,6vw,52px)/1.05 "Sofia Sans Condensed",sans-serif;margin:0 0 10px}
+header p{margin:0;max-width:62ch}
+nav{position:sticky;top:0;background:var(--bg);border-bottom:1px solid light-dark(#e5e5e5,#2a211d);z-index:2}
+nav .w{display:flex;gap:6px;overflow-x:auto;padding:10px 16px}
+nav a{flex:none;color:var(--ink);text-decoration:none;padding:10px 14px;border-radius:999px;background:var(--card);font-weight:600;font-size:14px}
+nav a:focus-visible,nav a:hover{outline:2px solid var(--acc)}
+section{padding:36px 0 8px}
+h2{font:800 30px/1.1 "Sofia Sans Condensed",sans-serif;margin:0 0 4px}
+.lead{color:var(--mut);margin:0 0 16px;max-width:70ch}
+figure{margin:0 0 28px;background:var(--card);border-radius:14px;padding:12px}
+figure img{display:block;width:100%;height:auto;border-radius:8px;border:1px solid light-dark(#ddd,#2a211d)}
+figcaption{padding:10px 4px 2px;font-weight:600}
+figcaption span{display:block;font-weight:400;color:var(--mut)}
+.ph{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),360px));gap:20px}
+footer{padding:28px 0 48px;color:var(--mut);font-size:14px}
+</style></head><body>
+<header><div class="w"><h1>HV CRM, as built today</h1><p>Every main screen of the prototype, captured from the running app with demo data (fake clients and contacts), signed in as the director.</p></div></header>
+<nav><div class="w" id="nav"></div></nav>
+<main class="w" id="main"></main>
+<footer class="w">Demo data only. Live version: open this repo in GitHub Codespaces (see .devcontainer/README.md).</footer>
+<script>{
+const S=[
+['sales','Sales day to day','Where engineers and managers spend most of their time.',[
+['02-dashboard','My Day','Pipeline, Commit forecast, bids due, approvals waiting, EMD/PBG refunds and stale projects.'],
+['03-projects-board','Projects board','Drag a card to change stage; the dot shows the next step.'],
+['04-projects-list','Projects list','Saved views, filters, bulk reassign.'],
+['05-project-detail','Project page','Stage checklist, timeline, tasks, quotes, documents and access.'],
+['06-project-tender-tab','Tender tab','EMD/PBG, bid dates, L1 position and LOA.']]],
+['quotes','Quotes and approvals','GST quotes with price list, margin checks and director approval.',[
+['18-quote','Quote','Lines from the price list, CGST/SGST or IGST by place of supply, PDF and email.'],
+['07-approvals','Approvals','Quotes waiting for the director, with the reasons.'],
+['13-price-list','Price list','Items, makes, HSN and rates; cost hidden from engineers.']]],
+['reports','Reports and targets','',[
+['08-forecast','Forecast','Commit, Best case and Pipeline by close month.'],
+['09-win-loss','Win/loss','By reason, competitor, sector, branch or owner.'],
+['10-targets','Targets','Monthly targets against what was won.']]],
+['service','After-sales','',[
+['11-amc','AMC contracts','Renewal reminders at 60, 30, 15 and 7 days.'],
+['12-service','Service tickets','Response targets by priority, overdue alerts.']]],
+['people','Contacts and privacy','DPDP: consent, erasure and data requests.',[
+['14-contacts','Contacts','Only the people each user is allowed to see.'],
+['17-data-requests','Data requests','Access, correction, erasure and withdrawal, with 30-day due dates and export.'],
+['21-privacy','Privacy notice','Rights, grievance officer and Data Protection Board.']]],
+['admin','Admin','',[
+['15-admin-users','Users','Roles, branches, sign-in codes for admin and director.'],
+['16-audit-log','Audit log','Every sign-in, export and change, hash-chained so edits show.'],
+['01-login','Sign in','Password, plus an emailed code for admin and director.']]],
+['phone','On the phone','For engineers in the field.',[
+['19-mobile-quick-log','Quick log','Call or site visit in a few taps, with location and photos.'],
+['20-mobile-dashboard','My Day on phone','Same dashboard, one column.']],true]];
+const e=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+document.getElementById('nav').innerHTML=S.map(s=>`<a href="#${s[0]}">${e(s[1])}</a>`).join('');
+document.getElementById('main').innerHTML=S.map(([id,t,l,f,ph])=>`<section id="${id}"><h2>${e(t)}</h2>${l?`<p class="lead">${e(l)}</p>`:''}<div class="${ph?'ph':''}">${f.map(([img,c,d])=>`<figure><img src="${img}.png" alt="${e(c)} screen" loading="lazy"><figcaption>${e(c)}<span>${e(d)}</span></figcaption></figure>`).join('')}</div></section>`).join('');
+}</script>
+</body></html>
